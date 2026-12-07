@@ -52,6 +52,11 @@ interface LivePreviewProps {
   onOpenEditor?: () => void;
   onExportJson?: () => void;
   themeMode?: ThemeMode;
+  themeTransition?: {
+    active: boolean;
+    direction: 'to-dark' | 'to-light';
+    runId: number;
+  };
 }
 
 export const LivePreview: React.FC<LivePreviewProps> = ({
@@ -60,7 +65,8 @@ export const LivePreview: React.FC<LivePreviewProps> = ({
   onOpenContact,
   onOpenCvPreview,
   onOpenEditor,
-  themeMode = 'dark'
+  themeMode = 'dark',
+  themeTransition
 }) => {
   const [selectedCategory, setSelectedCategory] = useState<string>('All');
   const [contactSubmitted, setContactSubmitted] = useState(false);
@@ -223,8 +229,8 @@ export const LivePreview: React.FC<LivePreviewProps> = ({
       onScroll={handleScroll}
       className={`h-full w-full max-w-full overflow-y-auto overflow-x-hidden antialiased relative scroll-smooth ${
       isDark 
-        ? 'bg-[radial-gradient(ellipse_at_top_left,_rgba(245,158,11,0.16),_transparent_46%),radial-gradient(ellipse_at_top_right,_rgba(6,182,212,0.16),_transparent_46%),radial-gradient(ellipse_at_bottom_center,_rgba(139,92,246,0.18),_transparent_52%),linear-gradient(135deg,#070913_0%,#0f152a_50%,#160f29_100%)] text-slate-200 selection:bg-amber-500/30 selection:text-amber-300' 
-        : 'bg-[radial-gradient(ellipse_at_top_left,_rgba(251,191,36,0.26),_transparent_46%),radial-gradient(ellipse_at_top_right,_rgba(56,189,248,0.24),_transparent_46%),radial-gradient(ellipse_at_bottom_center,_rgba(167,139,250,0.22),_transparent_52%),linear-gradient(135deg,#fffaf0_0%,#eff8ff_50%,#eef2ff_100%)] text-slate-800 selection:bg-amber-500/30 selection:text-amber-900'
+        ? 'bg-[#070913] text-slate-200 selection:bg-amber-500/30 selection:text-amber-300' 
+        : 'bg-[#fffaf0] text-slate-800 selection:bg-amber-500/30 selection:text-amber-900'
     }`}>
       {/* Interactive Sticky Scroll Progress Bar */}
       <div className="sticky top-0 left-0 right-0 z-50 h-1 bg-transparent pointer-events-none">
@@ -238,33 +244,71 @@ export const LivePreview: React.FC<LivePreviewProps> = ({
         />
       </div>
       
-      {/* Background ambient lighting with GPU-accelerated CSS animations (Compositor Thread) */}
-      <div className="fixed inset-0 pointer-events-none overflow-hidden z-0">
-        <div 
-          className={`absolute -top-40 -left-40 w-[520px] h-[520px] rounded-full blur-[140px] animate-float-1 ${
-            isDark ? 'bg-amber-500 opacity-25' : 'bg-amber-300 opacity-40'
-          }`} 
-        />
-        <div 
-          className={`absolute top-1/3 -right-40 w-[540px] h-[540px] rounded-full blur-[160px] animate-float-2 ${
-            isDark ? 'bg-cyan-500 opacity-20' : 'bg-sky-300 opacity-35'
-          }`} 
-        />
-        <div 
-          className={`absolute bottom-20 left-1/4 w-[500px] h-[500px] rounded-full blur-[150px] animate-float-3 ${
-            isDark ? 'bg-purple-600 opacity-25' : 'bg-indigo-300 opacity-35'
-          }`} 
-        />
+      {/* Layered Sky Backdrop & Ambient Lighting (Cross-fades smoothly over 0.8s with zero overlay) */}
+      <div className="fixed inset-0 pointer-events-none overflow-hidden z-0" aria-hidden="true">
+        {/* Light Daylight Sky & Ambient Orbs */}
+        <div
+          className={`absolute inset-0 bg-[radial-gradient(ellipse_at_top_left,_rgba(251,191,36,0.26),_transparent_46%),radial-gradient(ellipse_at_top_right,_rgba(56,189,248,0.24),_transparent_46%),radial-gradient(ellipse_at_bottom_center,_rgba(167,139,250,0.22),_transparent_52%),linear-gradient(135deg,#fffaf0_0%,#eff8ff_50%,#eef2ff_100%)] transition-opacity duration-[800ms] ease-[cubic-bezier(0.37,0,0.63,1)] ${
+            isDark ? 'opacity-0' : 'opacity-100'
+          }`}
+        >
+          <div className="absolute -top-40 -left-40 w-[520px] h-[520px] rounded-full blur-[140px] animate-float-1 bg-amber-300 opacity-40" />
+          <div className="absolute top-1/3 -right-40 w-[540px] h-[540px] rounded-full blur-[160px] animate-float-2 bg-sky-300 opacity-35" />
+          <div className="absolute bottom-20 left-1/4 w-[500px] h-[500px] rounded-full blur-[150px] animate-float-3 bg-indigo-300 opacity-35" />
+        </div>
+
+        {/* Dark Midnight Sky & Ambient Orbs */}
+        <div
+          className={`absolute inset-0 bg-[radial-gradient(ellipse_at_top_left,_rgba(245,158,11,0.16),_transparent_46%),radial-gradient(ellipse_at_top_right,_rgba(6,182,212,0.16),_transparent_46%),radial-gradient(ellipse_at_bottom_center,_rgba(139,92,246,0.18),_transparent_52%),linear-gradient(135deg,#070913_0%,#0f152a_50%,#160f29_100%)] transition-opacity duration-[800ms] ease-[cubic-bezier(0.37,0,0.63,1)] ${
+            isDark ? 'opacity-100' : 'opacity-0'
+          }`}
+        >
+          <div className="absolute -top-40 -left-40 w-[520px] h-[520px] rounded-full blur-[140px] animate-float-1 bg-amber-500 opacity-25" />
+          <div className="absolute top-1/3 -right-40 w-[540px] h-[540px] rounded-full blur-[160px] animate-float-2 bg-cyan-500 opacity-20" />
+          <div className="absolute bottom-20 left-1/4 w-[500px] h-[500px] rounded-full blur-[150px] animate-float-3 bg-purple-600 opacity-25" />
+        </div>
+
+        {/* Background-only Directional Dusk / Sunrise Warmth (sits behind content, no overlay or yellow line) */}
+        {themeTransition?.active && themeTransition.direction === 'to-dark' && (
+          <div
+            key={`sky-dusk-${themeTransition.runId}`}
+            className="absolute inset-0 animate-sky-dusk"
+            style={{
+              background:
+                'radial-gradient(ellipse 135% 95% at 50% 88%, rgba(251, 146, 60, 0.22) 0%, rgba(244, 63, 94, 0.16) 40%, rgba(99, 102, 241, 0.15) 75%, transparent 100%)'
+            }}
+          />
+        )}
+        {themeTransition?.active && themeTransition.direction === 'to-light' && (
+          <div
+            key={`sky-sunrise-${themeTransition.runId}`}
+            className="absolute inset-0 animate-sky-sunrise"
+            style={{
+              background:
+                'radial-gradient(ellipse 135% 95% at 50% 78%, rgba(253, 224, 71, 0.22) 0%, rgba(251, 146, 60, 0.18) 38%, rgba(251, 113, 133, 0.11) 70%, transparent 100%)'
+            }}
+          />
+        )}
       </div>
 
       <div className="relative z-10 w-full">
         {/* HERO SECTION */}
         <section className={`relative px-3 sm:px-6 lg:px-8 py-8 sm:py-14 border-b w-full max-w-full overflow-hidden ${
-          isDark 
-            ? 'border-[#1b1e2c]/80 bg-gradient-to-b from-[#13182e]/60 via-[#0d1122]/30 to-transparent' 
-            : 'border-slate-200/70 bg-gradient-to-b from-amber-100/35 via-white/35 to-transparent'
+          isDark ? 'border-[#1b1e2c]/80' : 'border-slate-200/70'
         }`}>
-          <div className="max-w-5xl mx-auto space-y-6">
+          <div
+            className={`pointer-events-none absolute inset-0 z-0 bg-gradient-to-b from-amber-100/35 via-white/35 to-transparent transition-opacity duration-[800ms] ease-[cubic-bezier(0.37,0,0.63,1)] ${
+              isDark ? 'opacity-0' : 'opacity-100'
+            }`}
+            aria-hidden="true"
+          />
+          <div
+            className={`pointer-events-none absolute inset-0 z-0 bg-gradient-to-b from-[#13182e]/60 via-[#0d1122]/30 to-transparent transition-opacity duration-[800ms] ease-[cubic-bezier(0.37,0,0.63,1)] ${
+              isDark ? 'opacity-100' : 'opacity-0'
+            }`}
+            aria-hidden="true"
+          />
+          <div className="relative z-10 max-w-5xl mx-auto space-y-6">
             
             {/* Top Navigation & Status Bar */}
             <motion.div 
@@ -1079,12 +1123,22 @@ export const LivePreview: React.FC<LivePreviewProps> = ({
         </section>
 
         {/* SECTION: ELLO AI ASSISTANT CHATBOX */}
-        <section id="section-ello" className={`px-3 sm:px-6 lg:px-8 py-10 sm:py-14 border-b transition-colors duration-200 w-full max-w-full overflow-hidden ${
-          isDark 
-            ? 'border-[#1b1e2c]/70 bg-gradient-to-b from-[#08090d] via-[#10121c]/70 to-[#08090d]' 
-            : 'border-slate-200/70 bg-gradient-to-b from-slate-50/70 via-amber-50/30 to-white/70'
+        <section id="section-ello" className={`relative px-3 sm:px-6 lg:px-8 py-10 sm:py-14 border-b w-full max-w-full overflow-hidden ${
+          isDark ? 'border-[#1b1e2c]/70' : 'border-slate-200/70'
         }`}>
-          <div className="max-w-5xl mx-auto space-y-6">
+          <div
+            className={`pointer-events-none absolute inset-0 z-0 bg-gradient-to-b from-slate-50/70 via-amber-50/30 to-white/70 transition-opacity duration-[800ms] ease-[cubic-bezier(0.37,0,0.63,1)] ${
+              isDark ? 'opacity-0' : 'opacity-100'
+            }`}
+            aria-hidden="true"
+          />
+          <div
+            className={`pointer-events-none absolute inset-0 z-0 bg-gradient-to-b from-[#08090d] via-[#10121c]/70 to-[#08090d] transition-opacity duration-[800ms] ease-[cubic-bezier(0.37,0,0.63,1)] ${
+              isDark ? 'opacity-100' : 'opacity-0'
+            }`}
+            aria-hidden="true"
+          />
+          <div className="relative z-10 max-w-5xl mx-auto space-y-6">
             <motion.div 
               initial={{ opacity: 0, y: 20 }}
               whileInView={{ opacity: 1, y: 0 }}

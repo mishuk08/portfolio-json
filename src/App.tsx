@@ -3,7 +3,8 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import React, { useState, useEffect, Suspense, lazy } from 'react';
+import React, { useState, useEffect, useRef, Suspense, lazy } from 'react';
+import { flushSync } from 'react-dom';
 import { HeaderBar } from './components/HeaderBar';
 import { TabBar } from './components/TabBar';
 import { Sidebar } from './components/Sidebar';
@@ -52,6 +53,19 @@ export default function App() {
   const [isEditorModalOpen, setIsEditorModalOpen] = useState<boolean>(false);
   const [terminalCommand, setTerminalCommand] = useState<string>('');
   const [isTerminalBottomOpen, setIsTerminalBottomOpen] = useState<boolean>(false);
+  const [themeTransition, setThemeTransition] = useState<{
+    active: boolean;
+    direction: 'to-dark' | 'to-light';
+    runId: number;
+  }>({
+    active: false,
+    direction: 'to-dark',
+    runId: 0
+  });
+  const themeTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const themeRafRef = useRef<{ outer?: number; inner?: number }>({});
+  const activeViewTransitionRef = useRef<{ finished: Promise<void>; skipTransition: () => void } | null>(null);
+  const vtRunIdRef = useRef<number>(0);
 
   // Dynamic animated browser tab favicon with user's photo and glowing neon aura
   useAnimatedFavicon(data.developer.avatar || '/avatar_optimized.webp');
@@ -179,8 +193,92 @@ export default function App() {
     };
   }, []);
 
-  const toggleThemeMode = () => {
-    setThemeMode(prev => (prev === 'dark' ? 'light' : 'dark'));
+  // Clean up theme transition timers, animation frames, and active View Transition on unmount
+  useEffect(() => {
+    return () => {
+      if (themeTimerRef.current) clearTimeout(themeTimerRef.current);
+      if (themeRafRef.current.outer) cancelAnimationFrame(themeRafRef.current.outer);
+      if (themeRafRef.current.inner) cancelAnimationFrame(themeRafRef.current.inner);
+      activeViewTransitionRef.current?.skipTransition();
+      delete document.documentElement.dataset.themeVt;
+    };
+  }, []);
+
+  const toggleThemeMode = (_e?: React.MouseEvent) => {
+    const nextTheme: ThemeMode = themeMode === 'dark' ? 'light' : 'dark';
+    const direction: 'to-dark' | 'to-light' = nextTheme === 'dark' ? 'to-dark' : 'to-light';
+
+    const prefersReducedMotion =
+      typeof window !== 'undefined' &&
+      window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+    if (prefersReducedMotion) {
+      activeViewTransitionRef.current?.skipTransition();
+      delete document.documentElement.dataset.themeVt;
+      setThemeMode(nextTheme);
+      setThemeTransition(prev => ({ ...prev, active: false }));
+      return;
+    }
+
+    const doc = document as Document & {
+      startViewTransition?: (updateCallback: () => void) => {
+        finished: Promise<void>;
+        skipTransition: () => void;
+      };
+    };
+
+    // Primary path: native full-page 0.8s ease-in-out View Transition dissolve (zero snapping)
+    if (typeof doc.startViewTransition === 'function') {
+      if (themeTimerRef.current) clearTimeout(themeTimerRef.current);
+      if (themeRafRef.current.outer) cancelAnimationFrame(themeRafRef.current.outer);
+      if (themeRafRef.current.inner) cancelAnimationFrame(themeRafRef.current.inner);
+      setThemeTransition(prev => ({ ...prev, active: false }));
+
+      activeViewTransitionRef.current?.skipTransition();
+
+      const currentRunId = ++vtRunIdRef.current;
+      document.documentElement.dataset.themeVt = 'active';
+
+      const transition = doc.startViewTransition(() => {
+        flushSync(() => {
+          setThemeMode(nextTheme);
+        });
+      });
+
+      activeViewTransitionRef.current = transition;
+      transition.finished
+        .catch(() => {
+          // Ignore AbortError when skipped by a newer toggle
+        })
+        .finally(() => {
+          if (vtRunIdRef.current === currentRunId) {
+            delete document.documentElement.dataset.themeVt;
+            activeViewTransitionRef.current = null;
+          }
+        });
+      return;
+    }
+
+    // Fallback path for browsers without View Transitions API: arm CSS transitions first, then flip theme
+    if (themeTimerRef.current) clearTimeout(themeTimerRef.current);
+    if (themeRafRef.current.outer) cancelAnimationFrame(themeRafRef.current.outer);
+    if (themeRafRef.current.inner) cancelAnimationFrame(themeRafRef.current.inner);
+
+    setThemeTransition(prev => ({
+      active: true,
+      direction,
+      runId: prev.runId + 1
+    }));
+
+    themeRafRef.current.outer = requestAnimationFrame(() => {
+      themeRafRef.current.inner = requestAnimationFrame(() => {
+        setThemeMode(nextTheme);
+      });
+    });
+
+    themeTimerRef.current = setTimeout(() => {
+      setThemeTransition(prev => ({ ...prev, active: false }));
+    }, 850);
   };
 
   const handleRequestViewMode = (newMode: ViewMode) => {
@@ -331,13 +429,27 @@ export default function App() {
   const isDark = themeMode === 'dark';
 
   return (
-    <div className={`h-screen w-screen max-w-full flex flex-col overflow-x-hidden overflow-y-hidden font-sans ${
-      isDark
-        ? 'bg-gradient-to-br from-[#070913] via-[#0f152a] to-[#160f29] text-slate-200'
-        : 'bg-gradient-to-br from-[#fffaf0] via-[#eff8ff] to-[#eef2ff] text-slate-800'
+    <div className={`relative h-screen w-screen max-w-full flex flex-col overflow-x-hidden overflow-y-hidden font-sans ${
+      themeTransition.active ? 'theme-sunset-transition' : ''
+    } ${
+      isDark ? 'bg-[#070913] text-slate-200' : 'bg-[#fffaf0] text-slate-800'
     }`}>
+      {/* Layered Smooth Cross-Fade Background for Shell & JSON IDE View */}
+      <div className="pointer-events-none absolute inset-0 z-0 overflow-hidden" aria-hidden="true">
+        <div
+          className={`absolute inset-0 bg-gradient-to-br from-[#fffaf0] via-[#eff8ff] to-[#eef2ff] transition-opacity duration-[800ms] ease-[cubic-bezier(0.37,0,0.63,1)] ${
+            isDark ? 'opacity-0' : 'opacity-100'
+          }`}
+        />
+        <div
+          className={`absolute inset-0 bg-gradient-to-br from-[#070913] via-[#0f152a] to-[#160f29] transition-opacity duration-[800ms] ease-[cubic-bezier(0.37,0,0.63,1)] ${
+            isDark ? 'opacity-100' : 'opacity-0'
+          }`}
+        />
+      </div>
+
       {/* Visual Content Wrapper */}
-      <div className="flex-1 flex flex-col overflow-hidden w-full">
+      <div className="relative z-10 flex-1 flex flex-col overflow-hidden w-full">
         {/* Top Application Bar with macOS Window Buttons, GUI/JSON mode switch, and Dark/Light toggle */}
         <HeaderBar
           viewMode={viewMode}
@@ -369,11 +481,7 @@ export default function App() {
           )}
 
           {/* View Content Area */}
-          <div className={`flex-1 flex flex-col overflow-hidden w-full max-w-full ${
-            isDark
-              ? 'bg-gradient-to-br from-[#070913] via-[#0f152a] to-[#160f29]'
-              : 'bg-gradient-to-br from-[#fffaf0] via-[#eff8ff] to-[#eef2ff]'
-          }`}>
+          <div className="flex-1 flex flex-col overflow-hidden w-full max-w-full bg-transparent">
             {/* Top Tab Bar (in JSON/Code mode) */}
             {viewMode === 'editor' && (
               <TabBar
@@ -398,6 +506,7 @@ export default function App() {
                       onOpenEditor={() => setIsEditorModalOpen(true)}
                       onExportJson={handleExportJson}
                       themeMode={themeMode}
+                      themeTransition={themeTransition}
                     />
                   </div>
                 ) : (
