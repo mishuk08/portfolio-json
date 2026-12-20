@@ -152,9 +152,11 @@ export const LivePreview: React.FC<LivePreviewProps> = ({
     return () => clearInterval(interval);
   }, [photoList.length, isPhotoPaused]);
 
-  // Guarantee the page starts at the very top on load
+  // Guarantee the scroll container starts at the very top on load
   useEffect(() => {
-    window.scrollTo({ top: 0, left: 0, behavior: 'instant' });
+    if (scrollContainerRef.current) {
+      scrollContainerRef.current.scrollTop = 0;
+    }
   }, []);
 
   const isDark = themeMode === 'dark';
@@ -176,29 +178,65 @@ export const LivePreview: React.FC<LivePreviewProps> = ({
   };
 
   const scrollContainerRef = React.useRef<HTMLDivElement>(null);
-  const [scrollProgress, setScrollProgress] = useState(0);
+  const progressBarRef = React.useRef<HTMLDivElement>(null);
+  const progressCircleRef = React.useRef<SVGCircleElement>(null);
+  const scrollRafRef = React.useRef<number | null>(null);
+  const showScrollTopRef = React.useRef(false);
+  const activeSectionRef = React.useRef('hero');
   const [showScrollTop, setShowScrollTop] = useState(false);
   const [activeSection, setActiveSection] = useState('hero');
 
-  const handleScroll = (e: React.UIEvent<HTMLDivElement>) => {
-    const target = e.currentTarget;
-    const scrollTop = target.scrollTop;
-    const scrollHeight = target.scrollHeight - target.clientHeight;
-    const progress = scrollHeight > 0 ? (scrollTop / scrollHeight) * 100 : 0;
-    setScrollProgress(progress);
-    setShowScrollTop(scrollTop > 260);
+  useEffect(() => {
+    return () => {
+      if (scrollRafRef.current !== null) {
+        cancelAnimationFrame(scrollRafRef.current);
+      }
+    };
+  }, []);
 
-    const sections = ['about', 'skills', 'experience', 'education', 'projects', 'ello', 'contact'];
-    for (let i = sections.length - 1; i >= 0; i--) {
-      const el = document.getElementById(`section-${sections[i]}`);
-      if (el) {
-        const top = el.offsetTop - 220;
-        if (scrollTop >= top) {
-          setActiveSection(sections[i]);
-          break;
+  const handleScroll = () => {
+    if (scrollRafRef.current !== null) return;
+
+    scrollRafRef.current = requestAnimationFrame(() => {
+      scrollRafRef.current = null;
+      const target = scrollContainerRef.current;
+      if (!target) return;
+
+      const scrollTop = target.scrollTop;
+      const scrollHeight = target.scrollHeight - target.clientHeight;
+      const ratio = scrollHeight > 0 ? Math.min(1, Math.max(0, scrollTop / scrollHeight)) : 0;
+
+      // Update progress bar & ring directly on the DOM to avoid React re-renders during scroll
+      if (progressBarRef.current) {
+        progressBarRef.current.style.transform = `scaleX(${ratio})`;
+      }
+      if (progressCircleRef.current) {
+        progressCircleRef.current.style.strokeDashoffset = `${94.25 * (1 - ratio)}`;
+      }
+
+      const shouldShowTop = scrollTop > 260;
+      if (shouldShowTop !== showScrollTopRef.current) {
+        showScrollTopRef.current = shouldShowTop;
+        setShowScrollTop(shouldShowTop);
+      }
+
+      const sections = ['about', 'skills', 'experience', 'education', 'projects', 'ello', 'contact'];
+      let nextSection = 'hero';
+      for (let i = sections.length - 1; i >= 0; i--) {
+        const el = document.getElementById(`section-${sections[i]}`);
+        if (el) {
+          const top = el.offsetTop - 220;
+          if (scrollTop >= top) {
+            nextSection = sections[i];
+            break;
+          }
         }
       }
-    }
+      if (nextSection !== activeSectionRef.current) {
+        activeSectionRef.current = nextSection;
+        setActiveSection(nextSection);
+      }
+    });
   };
 
   const scrollToTop = () => {
@@ -208,67 +246,78 @@ export const LivePreview: React.FC<LivePreviewProps> = ({
   };
 
   const scrollToSection = (id: string) => {
+    const container = scrollContainerRef.current;
     const element = document.getElementById(id);
-    if (element) {
-      element.scrollIntoView({ behavior: 'smooth' });
+    if (container && element) {
+      const containerRect = container.getBoundingClientRect();
+      const elementRect = element.getBoundingClientRect();
+      const targetTop = container.scrollTop + (elementRect.top - containerRect.top) - 12;
+      container.scrollTo({ top: Math.max(0, targetTop), behavior: 'smooth' });
     }
   };
 
-  // Glassmorphism styling classes - enhanced transparency and crystal glass look
+  // Crisp, GPU-friendly frosted card surfaces (no heavy per-card backdrop-blur-2xl hurting scroll FPS)
   const glassCardClass = isDark
-    ? 'backdrop-blur-2xl bg-[#0d101e]/45 border border-white/10 shadow-[0_8px_32px_rgba(0,0,0,0.28)] hover:border-amber-500/50 hover:bg-[#141829]/60 hover:shadow-[0_12px_40px_rgba(245,158,11,0.1)] transition-all duration-300'
-    : 'backdrop-blur-2xl bg-white/55 border border-white/70 shadow-[0_8px_30px_rgba(148,163,184,0.14)] hover:border-amber-400/70 hover:bg-white/75 hover:shadow-[0_12px_36px_rgba(245,158,11,0.12)] transition-all duration-300';
-
-  const glassCardStatic = isDark
-    ? 'backdrop-blur-2xl bg-[#0d101e]/45 border border-white/10 shadow-[0_8px_32px_rgba(0,0,0,0.28)]'
-    : 'backdrop-blur-2xl bg-white/55 border border-white/70 shadow-[0_8px_30px_rgba(148,163,184,0.14)]';
+    ? 'bg-[#0d101e]/72 border border-white/10 shadow-[0_8px_28px_rgba(0,0,0,0.28)] hover:border-amber-500/50 hover:bg-[#141829]/82 hover:shadow-[0_12px_36px_rgba(245,158,11,0.12)] transition-[border-color,background-color,box-shadow] duration-200'
+    : 'bg-white/85 border border-slate-200/85 shadow-[0_6px_22px_rgba(15,23,42,0.06)] hover:border-amber-400/80 hover:bg-white/95 hover:shadow-[0_10px_30px_rgba(217,119,6,0.10)] transition-[border-color,background-color,box-shadow] duration-200';
 
   return (
-    <div 
-      ref={scrollContainerRef}
-      onScroll={handleScroll}
-      className={`h-full w-full max-w-full overflow-y-auto overflow-x-hidden antialiased relative scroll-smooth ${
-      isDark 
-        ? 'bg-[#070913] text-slate-200 selection:bg-amber-500/30 selection:text-amber-300' 
-        : 'bg-[#fffaf0] text-slate-800 selection:bg-amber-500/30 selection:text-amber-900'
+    <div className={`relative h-full w-full max-w-full overflow-hidden antialiased ${
+      isDark
+        ? 'bg-[#070913] text-slate-200 selection:bg-amber-500/30 selection:text-amber-200'
+        : 'bg-[#f8fafc] text-slate-800 selection:bg-amber-500/25 selection:text-amber-950'
     }`}>
-      {/* Interactive Sticky Scroll Progress Bar */}
-      <div className="sticky top-0 left-0 right-0 z-50 h-1 bg-transparent pointer-events-none">
-        <motion.div
-          style={{ width: `${scrollProgress}%` }}
-          className={`h-full transition-all duration-75 ${
-            isDark
-              ? 'bg-gradient-to-r from-amber-500 via-yellow-400 to-cyan-400 shadow-[0_0_12px_rgba(245,158,11,0.8)]'
-              : 'bg-gradient-to-r from-amber-500 via-orange-400 to-amber-600 shadow-[0_0_10px_rgba(245,158,11,0.5)]'
-          }`}
-        />
-      </div>
-      
-      {/* Layered Sky Backdrop & Ambient Lighting (Cross-fades smoothly over 0.8s with zero overlay) */}
-      <div className="fixed inset-0 pointer-events-none overflow-hidden z-0" aria-hidden="true">
-        {/* Light Daylight Sky & Ambient Orbs */}
+      {/* Non-scrolling Layered Sky Backdrop (isolated outside scroll container for 60/120fps scrolling) */}
+      <div className="pointer-events-none absolute inset-0 overflow-hidden z-0 contain-strict" aria-hidden="true">
+        {/* Light Daylight Sky & Soft Radial Glows */}
         <div
-          className={`absolute inset-0 bg-[radial-gradient(ellipse_at_top_left,_rgba(251,191,36,0.26),_transparent_46%),radial-gradient(ellipse_at_top_right,_rgba(56,189,248,0.24),_transparent_46%),radial-gradient(ellipse_at_bottom_center,_rgba(167,139,250,0.22),_transparent_52%),linear-gradient(135deg,#fffaf0_0%,#eff8ff_50%,#eef2ff_100%)] transition-opacity duration-[800ms] ease-[cubic-bezier(0.37,0,0.63,1)] ${
+          className={`absolute inset-0 bg-[radial-gradient(ellipse_at_top_left,_rgba(251,191,36,0.18),_transparent_48%),radial-gradient(ellipse_at_top_right,_rgba(56,189,248,0.18),_transparent_48%),radial-gradient(ellipse_at_bottom_center,_rgba(129,140,248,0.14),_transparent_54%),linear-gradient(135deg,#fffdf8_0%,#f1f7ff_50%,#f3f4ff_100%)] transition-opacity duration-[800ms] ease-[cubic-bezier(0.37,0,0.63,1)] ${
             isDark ? 'opacity-0' : 'opacity-100'
           }`}
         >
-          <div className="absolute -top-40 -left-40 w-[520px] h-[520px] rounded-full blur-[140px] animate-float-1 bg-amber-300 opacity-40" />
-          <div className="absolute top-1/3 -right-40 w-[540px] h-[540px] rounded-full blur-[160px] animate-float-2 bg-sky-300 opacity-35" />
-          <div className="absolute bottom-20 left-1/4 w-[500px] h-[500px] rounded-full blur-[150px] animate-float-3 bg-indigo-300 opacity-35" />
+          {!isDark && (
+            <>
+              <div
+                className="absolute -top-32 -left-32 w-[560px] h-[560px] rounded-full animate-float-1"
+                style={{ background: 'radial-gradient(circle, rgba(252,211,77,0.28) 0%, rgba(252,211,77,0) 70%)' }}
+              />
+              <div
+                className="absolute top-1/3 -right-32 w-[580px] h-[580px] rounded-full animate-float-2"
+                style={{ background: 'radial-gradient(circle, rgba(125,211,252,0.26) 0%, rgba(125,211,252,0) 70%)' }}
+              />
+              <div
+                className="absolute bottom-10 left-1/4 w-[520px] h-[520px] rounded-full animate-float-3"
+                style={{ background: 'radial-gradient(circle, rgba(165,180,252,0.22) 0%, rgba(165,180,252,0) 70%)' }}
+              />
+            </>
+          )}
         </div>
 
-        {/* Dark Midnight Sky & Ambient Orbs */}
+        {/* Dark Midnight Sky & Soft Radial Glows */}
         <div
-          className={`absolute inset-0 bg-[radial-gradient(ellipse_at_top_left,_rgba(245,158,11,0.16),_transparent_46%),radial-gradient(ellipse_at_top_right,_rgba(6,182,212,0.16),_transparent_46%),radial-gradient(ellipse_at_bottom_center,_rgba(139,92,246,0.18),_transparent_52%),linear-gradient(135deg,#070913_0%,#0f152a_50%,#160f29_100%)] transition-opacity duration-[800ms] ease-[cubic-bezier(0.37,0,0.63,1)] ${
+          className={`absolute inset-0 bg-[radial-gradient(ellipse_at_top_left,_rgba(245,158,11,0.15),_transparent_46%),radial-gradient(ellipse_at_top_right,_rgba(6,182,212,0.15),_transparent_46%),radial-gradient(ellipse_at_bottom_center,_rgba(139,92,246,0.17),_transparent_52%),linear-gradient(135deg,#070913_0%,#0f152a_50%,#160f29_100%)] transition-opacity duration-[800ms] ease-[cubic-bezier(0.37,0,0.63,1)] ${
             isDark ? 'opacity-100' : 'opacity-0'
           }`}
         >
-          <div className="absolute -top-40 -left-40 w-[520px] h-[520px] rounded-full blur-[140px] animate-float-1 bg-amber-500 opacity-25" />
-          <div className="absolute top-1/3 -right-40 w-[540px] h-[540px] rounded-full blur-[160px] animate-float-2 bg-cyan-500 opacity-20" />
-          <div className="absolute bottom-20 left-1/4 w-[500px] h-[500px] rounded-full blur-[150px] animate-float-3 bg-purple-600 opacity-25" />
+          {isDark && (
+            <>
+              <div
+                className="absolute -top-32 -left-32 w-[560px] h-[560px] rounded-full animate-float-1"
+                style={{ background: 'radial-gradient(circle, rgba(245,158,11,0.22) 0%, rgba(245,158,11,0) 70%)' }}
+              />
+              <div
+                className="absolute top-1/3 -right-32 w-[580px] h-[580px] rounded-full animate-float-2"
+                style={{ background: 'radial-gradient(circle, rgba(6,182,212,0.18) 0%, rgba(6,182,212,0) 70%)' }}
+              />
+              <div
+                className="absolute bottom-10 left-1/4 w-[520px] h-[520px] rounded-full animate-float-3"
+                style={{ background: 'radial-gradient(circle, rgba(147,51,234,0.22) 0%, rgba(147,51,234,0) 70%)' }}
+              />
+            </>
+          )}
         </div>
 
-        {/* Background-only Directional Dusk / Sunrise Warmth (sits behind content, no overlay or yellow line) */}
+        {/* Background-only Directional Dusk / Sunrise Warmth (fallback path) */}
         {themeTransition?.active && themeTransition.direction === 'to-dark' && (
           <div
             key={`sky-dusk-${themeTransition.runId}`}
@@ -291,7 +340,26 @@ export const LivePreview: React.FC<LivePreviewProps> = ({
         )}
       </div>
 
-      <div className="relative z-10 w-full">
+      {/* Top Scroll Progress Bar (GPU scaleX transform, zero React re-renders) */}
+      <div className="absolute top-0 left-0 right-0 z-30 h-1 bg-transparent pointer-events-none" aria-hidden="true">
+        <div
+          ref={progressBarRef}
+          style={{ transform: 'scaleX(0)' }}
+          className={`h-full w-full origin-left will-change-transform ${
+            isDark
+              ? 'bg-gradient-to-r from-amber-500 via-yellow-400 to-cyan-400 shadow-[0_0_12px_rgba(245,158,11,0.8)]'
+              : 'bg-gradient-to-r from-amber-500 via-orange-500 to-amber-600 shadow-[0_0_8px_rgba(217,119,6,0.45)]'
+          }`}
+        />
+      </div>
+
+      {/* Dedicated Hardware-Accelerated Scroll Container */}
+      <div
+        ref={scrollContainerRef}
+        onScroll={handleScroll}
+        className="relative z-10 h-full w-full max-w-full smooth-scroll-container"
+      >
+        <div className="relative z-10 w-full">
         {/* HERO SECTION */}
         <section className={`relative px-3 sm:px-6 lg:px-8 py-8 sm:py-14 border-b w-full max-w-full overflow-hidden ${
           isDark ? 'border-[#1b1e2c]/80' : 'border-slate-200/70'
@@ -354,7 +422,9 @@ export const LivePreview: React.FC<LivePreviewProps> = ({
                     className={`px-2.5 py-1 rounded-lg font-bold border transition-colors cursor-pointer flex items-center gap-1 ${
                       activeSection === 'ello'
                         ? 'bg-amber-500 text-slate-950 border-amber-400'
-                        : 'bg-amber-500/15 text-amber-500 border-amber-500/30 hover:bg-amber-500/25'
+                        : isDark
+                          ? 'bg-amber-500/15 text-amber-400 border-amber-500/30 hover:bg-amber-500/25'
+                          : 'bg-amber-100/90 text-amber-800 border-amber-300 hover:bg-amber-200/80'
                     }`}
                   >
                     <Bot className="w-3.5 h-3.5" />
@@ -449,7 +519,9 @@ export const LivePreview: React.FC<LivePreviewProps> = ({
                 <h1 className={`text-2xl sm:text-4xl lg:text-5xl font-extrabold tracking-tight font-sans ${
                   isDark ? 'text-slate-100' : 'text-slate-900'
                 }`}>
-                  Hi, I'm <span className="bg-gradient-to-r from-amber-500 via-amber-400 to-yellow-500 bg-clip-text text-transparent">{portfolioData.developer.name}</span>
+                  Hi, I'm <span className={`bg-gradient-to-r bg-clip-text text-transparent ${
+                    isDark ? 'from-amber-400 via-yellow-300 to-amber-500' : 'from-amber-600 via-orange-600 to-amber-700'
+                  }`}>{portfolioData.developer.name}</span>
                 </h1>
                 <p className={`text-base sm:text-xl font-mono font-semibold ${
                   isDark ? 'text-cyan-400' : 'text-cyan-700'
@@ -457,7 +529,7 @@ export const LivePreview: React.FC<LivePreviewProps> = ({
                   &gt; {portfolioData.developer.role}
                 </p>
                 <p className={`max-w-2xl text-xs sm:text-sm md:text-base leading-relaxed ${
-                  isDark ? 'text-slate-300' : 'text-slate-600'
+                  isDark ? 'text-slate-300' : 'text-slate-700'
                 }`}>
                   {portfolioData.developer.tagline}
                 </p>
@@ -593,20 +665,20 @@ export const LivePreview: React.FC<LivePreviewProps> = ({
               className="grid grid-cols-2 sm:grid-cols-4 gap-2.5 sm:gap-3.5 pt-4 w-full"
             >
               <div className={`p-4 rounded-2xl ${glassCardClass}`}>
-                <div className="text-lg sm:text-xl font-bold text-amber-500 font-mono">Web & Software</div>
-                <div className={`text-[11px] sm:text-xs mt-0.5 font-medium ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>Development Craft</div>
+                <div className={`text-lg sm:text-xl font-bold font-mono ${isDark ? 'text-amber-400' : 'text-amber-700'}`}>Web & Software</div>
+                <div className={`text-[11px] sm:text-xs mt-0.5 font-medium ${isDark ? 'text-slate-400' : 'text-slate-600'}`}>Development Craft</div>
               </div>
               <div className={`p-4 rounded-2xl ${glassCardClass}`}>
-                <div className="text-lg sm:text-xl font-bold text-cyan-400 font-mono">{portfolioData.projects.length}+ Projects</div>
-                <div className={`text-[11px] sm:text-xs mt-0.5 font-medium ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>Active Repositories</div>
+                <div className={`text-lg sm:text-xl font-bold font-mono ${isDark ? 'text-cyan-400' : 'text-cyan-700'}`}>{portfolioData.projects.length}+ Projects</div>
+                <div className={`text-[11px] sm:text-xs mt-0.5 font-medium ${isDark ? 'text-slate-400' : 'text-slate-600'}`}>Active Repositories</div>
               </div>
               <div className={`p-4 rounded-2xl ${glassCardClass}`}>
-                <div className="text-lg sm:text-xl font-bold text-emerald-400 font-mono">Modern Stack</div>
-                <div className={`text-[11px] sm:text-xs mt-0.5 font-medium ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>React, TS & Node</div>
+                <div className={`text-lg sm:text-xl font-bold font-mono ${isDark ? 'text-emerald-400' : 'text-emerald-700'}`}>Modern Stack</div>
+                <div className={`text-[11px] sm:text-xs mt-0.5 font-medium ${isDark ? 'text-slate-400' : 'text-slate-600'}`}>React, TS & Node</div>
               </div>
               <div className={`p-4 rounded-2xl ${glassCardClass}`}>
-                <div className="text-lg sm:text-xl font-bold text-purple-400 font-mono">Problem Solver</div>
-                <div className={`text-[11px] sm:text-xs mt-0.5 font-medium ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>Clean Architecture</div>
+                <div className={`text-lg sm:text-xl font-bold font-mono ${isDark ? 'text-purple-400' : 'text-purple-700'}`}>Problem Solver</div>
+                <div className={`text-[11px] sm:text-xs mt-0.5 font-medium ${isDark ? 'text-slate-400' : 'text-slate-600'}`}>Clean Architecture</div>
               </div>
             </motion.div>
 
@@ -619,7 +691,7 @@ export const LivePreview: React.FC<LivePreviewProps> = ({
               onClick={() => scrollToSection('section-about')}
             >
               <span className={`text-[11px] font-mono tracking-widest uppercase transition-colors flex items-center gap-1 ${
-                isDark ? 'text-slate-500 group-hover:text-amber-400' : 'text-slate-400 group-hover:text-amber-600'
+                isDark ? 'text-slate-500 group-hover:text-amber-400' : 'text-slate-600 group-hover:text-amber-700'
               }`}>
                 <span>Scroll to explore</span>
               </span>
@@ -627,7 +699,7 @@ export const LivePreview: React.FC<LivePreviewProps> = ({
                 animate={{ y: [0, 5, 0] }}
                 transition={{ duration: 1.5, repeat: Infinity, ease: "easeInOut" }}
                 className={`mt-0.5 p-1 rounded-full ${
-                  isDark ? 'text-amber-400/80 group-hover:text-amber-400' : 'text-amber-600/80 group-hover:text-amber-600'
+                  isDark ? 'text-amber-400/80 group-hover:text-amber-400' : 'text-amber-700 group-hover:text-amber-800'
                 }`}
               >
                 <ChevronDown className="w-4 h-4" />
@@ -648,7 +720,7 @@ export const LivePreview: React.FC<LivePreviewProps> = ({
               transition={{ duration: 0.5 }}
               className="space-y-1.5"
             >
-              <div className="text-amber-500 font-mono text-xs font-bold uppercase tracking-wider flex items-center gap-1.5">
+              <div className={`font-mono text-xs font-bold uppercase tracking-wider flex items-center gap-1.5 ${isDark ? 'text-amber-400' : 'text-amber-700'}`}>
                 <Sparkles className="w-4 h-4" />
                 <span>Identity & Philosophy</span>
               </div>
@@ -681,23 +753,23 @@ export const LivePreview: React.FC<LivePreviewProps> = ({
                 transition={{ duration: 0.5, delay: 0.2 }}
                 className={`p-5 sm:p-6 rounded-2xl ${glassCardClass} space-y-4 h-fit`}
               >
-                <h3 className="font-bold font-mono text-xs text-amber-500 uppercase tracking-wider">Professional Profile</h3>
+                <h3 className={`font-bold font-mono text-xs uppercase tracking-wider ${isDark ? 'text-amber-400' : 'text-amber-700'}`}>Professional Profile</h3>
                 <div className="space-y-3 text-xs">
-                  <div className="border-b pb-2.5 border-slate-700/30 dark:border-white/5">
-                    <span className={`block text-[11px] font-mono ${isDark ? 'text-slate-500' : 'text-slate-400'}`}>Full Name:</span>
+                  <div className={`border-b pb-2.5 ${isDark ? 'border-white/10' : 'border-slate-200'}`}>
+                    <span className={`block text-[11px] font-mono ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>Full Name:</span>
                     <span className="font-semibold text-sm">{portfolioData.developer.name}</span>
                   </div>
-                  <div className="border-b pb-2.5 border-slate-700/30 dark:border-white/5">
-                    <span className={`block text-[11px] font-mono ${isDark ? 'text-slate-500' : 'text-slate-400'}`}>Core Discipline:</span>
-                    <span className="font-semibold text-cyan-400">{portfolioData.developer.role}</span>
+                  <div className={`border-b pb-2.5 ${isDark ? 'border-white/10' : 'border-slate-200'}`}>
+                    <span className={`block text-[11px] font-mono ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>Core Discipline:</span>
+                    <span className={`font-semibold ${isDark ? 'text-cyan-400' : 'text-cyan-700'}`}>{portfolioData.developer.role}</span>
                   </div>
-                  <div className="border-b pb-2.5 border-slate-700/30 dark:border-white/5">
-                    <span className={`block text-[11px] font-mono ${isDark ? 'text-slate-500' : 'text-slate-400'}`}>Location:</span>
+                  <div className={`border-b pb-2.5 ${isDark ? 'border-white/10' : 'border-slate-200'}`}>
+                    <span className={`block text-[11px] font-mono ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>Location:</span>
                     <span className="font-semibold">{portfolioData.developer.location}</span>
                   </div>
                   <div>
-                    <span className={`block text-[11px] font-mono ${isDark ? 'text-slate-500' : 'text-slate-400'}`}>Core Focus:</span>
-                    <span className="font-semibold text-amber-500">Continuous Growth & Clean Architecture</span>
+                    <span className={`block text-[11px] font-mono ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>Core Focus:</span>
+                    <span className={`font-semibold ${isDark ? 'text-amber-400' : 'text-amber-700'}`}>Continuous Growth & Clean Architecture</span>
                   </div>
                 </div>
               </motion.div>
@@ -716,7 +788,7 @@ export const LivePreview: React.FC<LivePreviewProps> = ({
               viewport={{ once: true, margin: "-50px" }}
               transition={{ duration: 0.5 }}
             >
-              <div className="text-emerald-400 font-mono text-xs font-bold uppercase tracking-wider flex items-center gap-1.5">
+              <div className={`font-mono text-xs font-bold uppercase tracking-wider flex items-center gap-1.5 ${isDark ? 'text-emerald-400' : 'text-emerald-700'}`}>
                 <Layers className="w-4 h-4" />
                 <span>Coding Foundations</span>
               </div>
@@ -736,9 +808,9 @@ export const LivePreview: React.FC<LivePreviewProps> = ({
                   className={`p-4 sm:p-5 rounded-2xl ${glassCardClass} flex flex-col justify-between`}
                 >
                   <div>
-                    <h3 className="text-sm font-bold text-amber-500 font-mono mb-3.5 flex items-center justify-between">
+                    <h3 className={`text-sm font-bold font-mono mb-3.5 flex items-center justify-between ${isDark ? 'text-amber-400' : 'text-amber-700'}`}>
                       <span>{group.category}</span>
-                      <span className={`text-xs font-normal ${isDark ? 'text-slate-500' : 'text-slate-400'}`}>
+                      <span className={`text-xs font-normal ${isDark ? 'text-slate-500' : 'text-slate-600'}`}>
                         {group.skills.length} skills
                       </span>
                     </h3>
@@ -747,10 +819,10 @@ export const LivePreview: React.FC<LivePreviewProps> = ({
                       {group.skills.map((skill) => (
                         <div 
                           key={skill.name}
-                          className={`p-2.5 rounded-xl border flex items-center justify-between gap-2 transition-all ${
+                          className={`p-2.5 rounded-xl border flex items-center justify-between gap-2 transition-colors ${
                             isDark 
                               ? 'bg-[#10121b]/80 border-slate-800/80 hover:border-amber-500/40 hover:bg-[#151928]' 
-                              : 'bg-slate-50/90 border-slate-200/90 hover:border-amber-400 hover:bg-amber-50/30'
+                              : 'bg-slate-50/90 border-slate-200/90 hover:border-amber-400 hover:bg-amber-50/40'
                           }`}
                         >
                           <span className={`text-xs font-medium truncate ${isDark ? 'text-slate-200' : 'text-slate-800'}`}>
@@ -759,9 +831,9 @@ export const LivePreview: React.FC<LivePreviewProps> = ({
                           <span className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[10px] font-mono font-semibold border shrink-0 ${
                             isDark
                               ? 'bg-emerald-500/10 text-emerald-400 border-emerald-500/30'
-                              : 'bg-emerald-50 text-emerald-700 border-emerald-300'
+                              : 'bg-emerald-50 text-emerald-800 border-emerald-300'
                           }`}>
-                            <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse"></span>
+                            <span className={`w-1.5 h-1.5 rounded-full ${isDark ? 'bg-emerald-400' : 'bg-emerald-600'}`}></span>
                             <span>{skill.status || skill.badge || 'Learning'}</span>
                           </span>
                         </div>
@@ -785,7 +857,7 @@ export const LivePreview: React.FC<LivePreviewProps> = ({
               viewport={{ once: true, margin: "-50px" }}
               transition={{ duration: 0.5 }}
             >
-              <div className="text-purple-400 font-mono text-xs font-bold uppercase tracking-wider flex items-center gap-1.5">
+              <div className={`font-mono text-xs font-bold uppercase tracking-wider flex items-center gap-1.5 ${isDark ? 'text-purple-400' : 'text-purple-700'}`}>
                 <Briefcase className="w-4 h-4" />
                 <span>Career & Experience</span>
               </div>
@@ -814,10 +886,10 @@ export const LivePreview: React.FC<LivePreviewProps> = ({
                           href="https://robosuperior.org" 
                           target="_blank" 
                           rel="noopener noreferrer" 
-                          className="text-amber-500 font-semibold hover:underline flex items-center gap-1"
+                          className={`font-semibold hover:underline flex items-center gap-1 ${isDark ? 'text-amber-400' : 'text-amber-700'}`}
                         >
                           <span>{exp.company} (RoboSuperior.org)</span>
-                          <ExternalLink className="w-3 h-3 text-amber-500/80" />
+                          <ExternalLink className={`w-3 h-3 ${isDark ? 'text-amber-400/80' : 'text-amber-700/80'}`} />
                         </a>
                         <span className="text-slate-500">•</span>
                         <span className={isDark ? 'text-slate-400' : 'text-slate-600'}>{exp.location}</span>
@@ -853,7 +925,7 @@ export const LivePreview: React.FC<LivePreviewProps> = ({
                   </div>
 
                   {/* Technologies */}
-                  <div className="flex flex-wrap gap-1.5 pt-3 border-t border-slate-700/30 dark:border-white/5">
+                  <div className={`flex flex-wrap gap-1.5 pt-3 border-t ${isDark ? 'border-white/10' : 'border-slate-200'}`}>
                     {exp.technologies.map((tech) => (
                       <span
                         key={tech}
@@ -884,7 +956,7 @@ export const LivePreview: React.FC<LivePreviewProps> = ({
               viewport={{ once: true, margin: "-50px" }}
               transition={{ duration: 0.5 }}
             >
-              <div className="text-cyan-400 font-mono text-xs font-bold uppercase tracking-wider flex items-center gap-1.5">
+              <div className={`font-mono text-xs font-bold uppercase tracking-wider flex items-center gap-1.5 ${isDark ? 'text-cyan-400' : 'text-cyan-700'}`}>
                 <GraduationCap className="w-4 h-4" />
                 <span>Academic Journey</span>
               </div>
@@ -906,25 +978,29 @@ export const LivePreview: React.FC<LivePreviewProps> = ({
                 >
                   <div>
                     <div className="flex items-start gap-3">
-                      <div className="w-10 h-10 rounded-xl bg-cyan-500/20 border border-cyan-500/40 flex items-center justify-center text-cyan-400 shrink-0 shadow-xs">
+                      <div className={`w-10 h-10 rounded-xl border flex items-center justify-center shrink-0 shadow-xs ${
+                        isDark
+                          ? 'bg-cyan-500/20 border-cyan-500/40 text-cyan-400'
+                          : 'bg-cyan-50 border-cyan-200 text-cyan-700'
+                      }`}>
                         <GraduationCap className="w-5 h-5" />
                       </div>
                       <div>
                         <h3 className={`text-base font-bold ${isDark ? 'text-slate-100' : 'text-slate-900'}`}>
                           {edu.degree}
                         </h3>
-                        <p className="text-xs font-mono text-amber-500 font-semibold mt-0.5">
+                        <p className={`text-xs font-mono font-semibold mt-0.5 ${isDark ? 'text-amber-400' : 'text-amber-700'}`}>
                           {edu.institution}
                         </p>
-                        <div className="flex items-center gap-2 mt-1 text-xs text-slate-400 font-mono">
-                          <span className="font-semibold text-cyan-400">{edu.period}</span>
+                        <div className={`flex items-center gap-2 mt-1 text-xs font-mono ${isDark ? 'text-slate-400' : 'text-slate-600'}`}>
+                          <span className={`font-semibold ${isDark ? 'text-cyan-400' : 'text-cyan-700'}`}>{edu.period}</span>
                           <span>•</span>
                           <span>{edu.location}</span>
                         </div>
                       </div>
                     </div>
 
-                    <p className={`text-xs leading-relaxed pt-3 mt-3 border-t ${isDark ? 'text-slate-300 border-white/5' : 'text-slate-600 border-slate-100'}`}>
+                    <p className={`text-xs leading-relaxed pt-3 mt-3 border-t ${isDark ? 'text-slate-300 border-white/10' : 'text-slate-700 border-slate-200'}`}>
                       {edu.details}
                     </p>
                   </div>
@@ -940,7 +1016,11 @@ export const LivePreview: React.FC<LivePreviewProps> = ({
                   className={`p-5 rounded-2xl ${glassCardClass} space-y-3`}
                 >
                   <div className="flex items-center gap-2.5">
-                    <div className="w-8 h-8 rounded-lg bg-amber-500/20 border border-amber-500/40 flex items-center justify-center text-amber-400">
+                    <div className={`w-8 h-8 rounded-lg border flex items-center justify-center ${
+                      isDark
+                        ? 'bg-amber-500/20 border-amber-500/40 text-amber-400'
+                        : 'bg-amber-50 border-amber-200 text-amber-700'
+                    }`}>
                       <Award className="w-4 h-4" />
                     </div>
                     <h3 className={`text-base font-bold ${isDark ? 'text-slate-100' : 'text-slate-900'}`}>
@@ -950,14 +1030,18 @@ export const LivePreview: React.FC<LivePreviewProps> = ({
 
                   <div className="space-y-2.5 pt-1">
                     {portfolioData.certifications.map((cert, cIdx) => (
-                      <div key={cIdx} className={`p-2.5 rounded-xl border flex items-center justify-between gap-2 backdrop-blur-md ${
-                        isDark ? 'bg-[#0f1118]/70 border-white/5' : 'bg-white/80 border-slate-200'
+                      <div key={cIdx} className={`p-2.5 rounded-xl border flex items-center justify-between gap-2 ${
+                        isDark ? 'bg-[#0f1118]/70 border-white/5' : 'bg-slate-50/90 border-slate-200'
                       }`}>
                         <div>
                           <div className={`text-xs font-semibold ${isDark ? 'text-slate-200' : 'text-slate-800'}`}>{cert.name}</div>
-                          <div className={`text-[10px] font-mono ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>{cert.issuer}</div>
+                          <div className={`text-[10px] font-mono ${isDark ? 'text-slate-400' : 'text-slate-600'}`}>{cert.issuer}</div>
                         </div>
-                        <span className="text-[10px] font-mono font-bold px-2 py-0.5 rounded bg-amber-500/15 text-amber-400 border border-amber-500/30 shrink-0">
+                        <span className={`text-[10px] font-mono font-bold px-2 py-0.5 rounded border shrink-0 ${
+                          isDark
+                            ? 'bg-amber-500/15 text-amber-400 border-amber-500/30'
+                            : 'bg-amber-50 text-amber-800 border-amber-300'
+                        }`}>
                           {cert.year}
                         </span>
                       </div>
@@ -982,7 +1066,7 @@ export const LivePreview: React.FC<LivePreviewProps> = ({
               className="flex flex-col sm:flex-row sm:items-center justify-between gap-4"
             >
               <div>
-                <div className="text-amber-500 font-mono text-xs font-bold uppercase tracking-wider flex items-center gap-1.5">
+                <div className={`font-mono text-xs font-bold uppercase tracking-wider flex items-center gap-1.5 ${isDark ? 'text-amber-400' : 'text-amber-700'}`}>
                   <Code2 className="w-4 h-4" />
                   <span>Featured Work</span>
                 </div>
@@ -1077,11 +1161,13 @@ export const LivePreview: React.FC<LivePreviewProps> = ({
                   </div>
 
                   <div className={`flex items-center justify-between pt-4 mt-4 border-t ${
-                    isDark ? 'border-white/5' : 'border-slate-100'
+                    isDark ? 'border-white/10' : 'border-slate-200'
                   }`}>
                     <button
                       onClick={() => onOpenProject(project.id)}
-                      className="text-xs font-semibold text-amber-500 hover:text-amber-400 flex items-center gap-1 cursor-pointer"
+                      className={`text-xs font-semibold flex items-center gap-1 cursor-pointer ${
+                        isDark ? 'text-amber-400 hover:text-amber-300' : 'text-amber-700 hover:text-amber-800'
+                      }`}
                     >
                       <span>View Architecture</span>
                       <ArrowRight className="w-3.5 h-3.5 group-hover:translate-x-0.5 transition-transform" />
@@ -1147,7 +1233,7 @@ export const LivePreview: React.FC<LivePreviewProps> = ({
               className="flex flex-col sm:flex-row sm:items-center justify-between gap-3"
             >
               <div>
-                <div className="text-amber-500 font-mono text-xs font-bold uppercase tracking-wider flex items-center gap-1.5">
+                <div className={`font-mono text-xs font-bold uppercase tracking-wider flex items-center gap-1.5 ${isDark ? 'text-amber-400' : 'text-amber-700'}`}>
                   <Bot className="w-4 h-4" />
                   <span>Interactive AI Chatbot</span>
                 </div>
@@ -1189,7 +1275,7 @@ export const LivePreview: React.FC<LivePreviewProps> = ({
               viewport={{ once: true, margin: "-50px" }}
               transition={{ duration: 0.5 }}
             >
-              <div className="text-purple-400 font-mono text-xs font-bold uppercase tracking-wider flex items-center gap-1.5">
+              <div className={`font-mono text-xs font-bold uppercase tracking-wider flex items-center gap-1.5 ${isDark ? 'text-purple-400' : 'text-purple-700'}`}>
                 <Zap className="w-4 h-4" />
                 <span>What I Deliver</span>
               </div>
@@ -1213,7 +1299,7 @@ export const LivePreview: React.FC<LivePreviewProps> = ({
                   <div className="pt-1 space-y-1">
                     {srv.deliverables.map((d, dIdx) => (
                       <div key={dIdx} className={`flex items-center gap-2 text-xs ${isDark ? 'text-slate-400' : 'text-slate-600'}`}>
-                        <CheckCircle className="w-3.5 h-3.5 text-emerald-400 shrink-0" />
+                        <CheckCircle className={`w-3.5 h-3.5 shrink-0 ${isDark ? 'text-emerald-400' : 'text-emerald-600'}`} />
                         <span>{d}</span>
                       </div>
                     ))}
@@ -1232,19 +1318,19 @@ export const LivePreview: React.FC<LivePreviewProps> = ({
               whileInView={{ opacity: 1, y: 0 }}
               viewport={{ once: true, margin: "-40px" }}
               transition={{ duration: 0.5 }}
-              className={`p-5 sm:p-8 rounded-3xl border space-y-6 backdrop-blur-2xl ${
+              className={`p-5 sm:p-8 rounded-3xl border space-y-6 ${
                 isDark 
-                  ? 'bg-[#121424]/80 border-amber-500/40 shadow-[0_12px_40px_rgba(0,0,0,0.45)]' 
-                  : 'bg-white/85 border-amber-300/80 shadow-[0_12px_36px_rgba(245,158,11,0.12)]'
+                  ? 'bg-[#121424]/85 border-amber-500/40 shadow-[0_12px_40px_rgba(0,0,0,0.45)]' 
+                  : 'bg-white/90 border-amber-300 shadow-[0_12px_32px_rgba(217,119,6,0.08)]'
               }`}
             >
               <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
                 <div>
-                  <span className="text-amber-500 font-mono text-xs font-bold uppercase">Ready to Build?</span>
+                  <span className={`font-mono text-xs font-bold uppercase ${isDark ? 'text-amber-400' : 'text-amber-700'}`}>Ready to Build?</span>
                   <h2 className={`text-xl sm:text-3xl font-bold mt-1 ${isDark ? 'text-slate-100' : 'text-slate-900'}`}>
                     Get In Touch With Mishuk
                   </h2>
-                  <p className={`text-xs sm:text-sm mt-1 max-w-lg ${isDark ? 'text-slate-300' : 'text-slate-600'}`}>
+                  <p className={`text-xs sm:text-sm mt-1 max-w-lg ${isDark ? 'text-slate-300' : 'text-slate-700'}`}>
                     Whether you have an upcoming project, freelance inquiry, or full-time opportunity, feel free to reach out directly.
                   </p>
                 </div>
@@ -1253,7 +1339,7 @@ export const LivePreview: React.FC<LivePreviewProps> = ({
                   href={portfolioData.developer.socials.whatsapp}
                   target="_blank"
                   rel="noreferrer"
-                  className="px-4 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-bold text-xs flex items-center justify-center gap-2 transition-colors cursor-pointer shadow-lg shadow-emerald-600/30 self-start sm:self-auto shrink-0 active:scale-95"
+                  className="px-4 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-bold text-xs flex items-center justify-center gap-2 transition-colors cursor-pointer shadow-lg shadow-emerald-600/25 self-start sm:self-auto shrink-0 active:scale-95"
                 >
                   <MessageSquare className="w-4 h-4" />
                   <span>Chat on WhatsApp</span>
@@ -1261,11 +1347,15 @@ export const LivePreview: React.FC<LivePreviewProps> = ({
               </div>
 
               {contactSubmitted ? (
-                <div className="p-4 bg-emerald-950/60 border border-emerald-700/50 rounded-2xl text-emerald-300 flex items-center gap-3">
-                  <CheckCircle className="w-5 h-5 text-emerald-400 shrink-0" />
+                <div className={`p-4 rounded-2xl border flex items-center gap-3 ${
+                  isDark
+                    ? 'bg-emerald-950/60 border-emerald-700/50 text-emerald-300'
+                    : 'bg-emerald-50 border-emerald-300 text-emerald-900'
+                }`}>
+                  <CheckCircle className={`w-5 h-5 shrink-0 ${isDark ? 'text-emerald-400' : 'text-emerald-600'}`} />
                   <div className="text-xs">
                     <p className="font-bold">Thank you! Your message has been sent.</p>
-                    <p>Mishuk will respond to your email at <span className="text-amber-400">{portfolioData.developer.email}</span> shortly.</p>
+                    <p>Mishuk will respond to your email at <span className={`font-semibold ${isDark ? 'text-amber-400' : 'text-amber-700'}`}>{portfolioData.developer.email}</span> shortly.</p>
                   </div>
                 </div>
               ) : (
@@ -1351,7 +1441,9 @@ export const LivePreview: React.FC<LivePreviewProps> = ({
               transition={{ duration: 0.5, delay: 0.1 }}
             >
               <React.Suspense fallback={
-                <div className="mt-8 h-96 w-full rounded-3xl bg-slate-900/30 border border-slate-800 animate-pulse flex items-center justify-center text-slate-500 font-mono text-xs">
+                <div className={`mt-8 h-96 w-full rounded-3xl border animate-pulse flex items-center justify-center font-mono text-xs ${
+                  isDark ? 'bg-slate-900/30 border-slate-800 text-slate-500' : 'bg-slate-100 border-slate-200 text-slate-600'
+                }`}>
                   Loading Rangpur Map...
                 </div>
               }>
@@ -1377,10 +1469,10 @@ export const LivePreview: React.FC<LivePreviewProps> = ({
                   href={portfolioData.developer.socials.github}
                   target="_blank"
                   rel="noopener noreferrer"
-                  className={`p-2.5 rounded-xl border text-xs font-semibold flex items-center gap-2 transition-all cursor-pointer backdrop-blur-md ${
+                  className={`p-2.5 rounded-xl border text-xs font-semibold flex items-center gap-2 transition-colors cursor-pointer ${
                     isDark 
-                      ? 'bg-[#141622]/80 hover:bg-[#1f2338] text-slate-300 border-white/10' 
-                      : 'bg-white/90 hover:bg-slate-100 text-slate-700 border-slate-200 shadow-xs'
+                      ? 'bg-[#141622]/85 hover:bg-[#1f2338] text-slate-300 border-white/10' 
+                      : 'bg-white hover:bg-slate-50 text-slate-800 border-slate-200 shadow-xs'
                   }`}
                   title="GitHub Repositories"
                 >
@@ -1394,10 +1486,10 @@ export const LivePreview: React.FC<LivePreviewProps> = ({
                   href={portfolioData.developer.socials.linkedin}
                   target="_blank"
                   rel="noopener noreferrer"
-                  className={`p-2.5 rounded-xl border text-xs font-semibold flex items-center gap-2 transition-all cursor-pointer backdrop-blur-md ${
+                  className={`p-2.5 rounded-xl border text-xs font-semibold flex items-center gap-2 transition-colors cursor-pointer ${
                     isDark 
-                      ? 'bg-[#141622]/80 hover:bg-[#1f2338] text-cyan-400 border-cyan-500/30 shadow-xs' 
-                      : 'bg-white/90 hover:bg-cyan-50 text-cyan-600 border-cyan-200 shadow-xs'
+                      ? 'bg-[#141622]/85 hover:bg-[#1f2338] text-cyan-400 border-cyan-500/30 shadow-xs' 
+                      : 'bg-white hover:bg-cyan-50 text-cyan-700 border-cyan-200 shadow-xs'
                   }`}
                   title="LinkedIn Profile"
                 >
@@ -1411,10 +1503,10 @@ export const LivePreview: React.FC<LivePreviewProps> = ({
                   href={portfolioData.developer.socials.twitter}
                   target="_blank"
                   rel="noopener noreferrer"
-                  className={`p-2.5 rounded-xl border text-xs font-semibold flex items-center gap-2 transition-all cursor-pointer backdrop-blur-md ${
+                  className={`p-2.5 rounded-xl border text-xs font-semibold flex items-center gap-2 transition-colors cursor-pointer ${
                     isDark 
-                      ? 'bg-[#141622]/80 hover:bg-[#1f2338] text-sky-400 border-sky-500/30 shadow-xs' 
-                      : 'bg-white/90 hover:bg-sky-50 text-sky-600 border-sky-200 shadow-xs'
+                      ? 'bg-[#141622]/85 hover:bg-[#1f2338] text-sky-400 border-sky-500/30 shadow-xs' 
+                      : 'bg-white hover:bg-sky-50 text-sky-700 border-sky-200 shadow-xs'
                   }`}
                   title="X (Twitter) Profile"
                 >
@@ -1428,10 +1520,10 @@ export const LivePreview: React.FC<LivePreviewProps> = ({
                   href={portfolioData.developer.socials.facebook}
                   target="_blank"
                   rel="noopener noreferrer"
-                  className={`p-2.5 rounded-xl border text-xs font-semibold flex items-center gap-2 transition-all cursor-pointer backdrop-blur-md ${
+                  className={`p-2.5 rounded-xl border text-xs font-semibold flex items-center gap-2 transition-colors cursor-pointer ${
                     isDark 
-                      ? 'bg-[#141622]/80 hover:bg-[#1f2338] text-blue-400 border-blue-500/30 shadow-xs' 
-                      : 'bg-white/90 hover:bg-blue-50 text-blue-600 border-blue-200 shadow-xs'
+                      ? 'bg-[#141622]/85 hover:bg-[#1f2338] text-blue-400 border-blue-500/30 shadow-xs' 
+                      : 'bg-white hover:bg-blue-50 text-blue-700 border-blue-200 shadow-xs'
                   }`}
                   title="Connect on Facebook"
                 >
@@ -1445,10 +1537,10 @@ export const LivePreview: React.FC<LivePreviewProps> = ({
                   href={portfolioData.developer.socials.instagram}
                   target="_blank"
                   rel="noopener noreferrer"
-                  className={`p-2.5 rounded-xl border text-xs font-semibold flex items-center gap-2 transition-all cursor-pointer backdrop-blur-md ${
+                  className={`p-2.5 rounded-xl border text-xs font-semibold flex items-center gap-2 transition-colors cursor-pointer ${
                     isDark 
-                      ? 'bg-[#141622]/80 hover:bg-[#1f2338] text-pink-400 border-pink-500/30 shadow-xs' 
-                      : 'bg-white/90 hover:bg-pink-50 text-pink-600 border-pink-200 shadow-xs'
+                      ? 'bg-[#141622]/85 hover:bg-[#1f2338] text-pink-400 border-pink-500/30 shadow-xs' 
+                      : 'bg-white hover:bg-pink-50 text-pink-700 border-pink-200 shadow-xs'
                   }`}
                   title="Follow on Instagram"
                 >
@@ -1462,10 +1554,10 @@ export const LivePreview: React.FC<LivePreviewProps> = ({
                   href={portfolioData.developer.socials.whatsapp}
                   target="_blank"
                   rel="noopener noreferrer"
-                  className={`p-2.5 rounded-xl border text-xs font-semibold flex items-center gap-2 transition-all cursor-pointer backdrop-blur-md ${
+                  className={`p-2.5 rounded-xl border text-xs font-semibold flex items-center gap-2 transition-colors cursor-pointer ${
                     isDark 
-                      ? 'bg-[#141622]/80 hover:bg-[#1f2338] text-emerald-400 border-emerald-500/30' 
-                      : 'bg-white/90 hover:bg-emerald-50 text-emerald-700 border-emerald-200 shadow-xs'
+                      ? 'bg-[#141622]/85 hover:bg-[#1f2338] text-emerald-400 border-emerald-500/30' 
+                      : 'bg-white hover:bg-emerald-50 text-emerald-700 border-emerald-200 shadow-xs'
                   }`}
                   title="WhatsApp Direct Chat"
                 >
@@ -1485,19 +1577,24 @@ export const LivePreview: React.FC<LivePreviewProps> = ({
                   href={portfolioData.developer.socials.facebook || "https://www.facebook.com/mdmishukbabu192"}
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="font-extrabold text-amber-500 hover:text-amber-400 inline-flex items-center gap-1 group underline underline-offset-4 decoration-amber-500/40 hover:decoration-amber-400 transition-all cursor-pointer"
+                  className={`font-extrabold inline-flex items-center gap-1 group underline underline-offset-4 transition-colors cursor-pointer ${
+                    isDark
+                      ? 'text-amber-400 hover:text-amber-300 decoration-amber-500/40 hover:decoration-amber-400'
+                      : 'text-amber-700 hover:text-amber-800 decoration-amber-600/40 hover:decoration-amber-700'
+                  }`}
                   title="Open Mishuk's Facebook Account"
                 >
                   <span className="group-hover:scale-105 transition-transform">Mishuk Babu Shoukhin</span>
                   <ExternalLink className="w-3 h-3 group-hover:translate-x-0.5 group-hover:-translate-y-0.5 transition-transform" />
                 </a>
               </p>
-              <p className={`text-[11px] mt-1 font-mono ${isDark ? 'text-slate-600' : 'text-slate-400'}`}>
+              <p className={`text-[11px] mt-1 font-mono ${isDark ? 'text-slate-500' : 'text-slate-500'}`}>
                 © {new Date().getFullYear()} All Rights Reserved.
               </p>
             </div>
           </motion.div>
         </section>
+      </div>
       </div>
 
       {/* Scroll to Top Floating Button with Circular Progress Indicator */}
@@ -1510,10 +1607,10 @@ export const LivePreview: React.FC<LivePreviewProps> = ({
             whileHover={{ scale: 1.1 }}
             whileTap={{ scale: 0.92 }}
             onClick={scrollToTop}
-            className={`fixed bottom-20 right-6 z-40 w-11 h-11 rounded-full shadow-xl backdrop-blur-xl border flex items-center justify-center cursor-pointer transition-colors group ${
+            className={`absolute bottom-20 right-6 z-30 w-11 h-11 rounded-full shadow-xl border flex items-center justify-center cursor-pointer transition-colors group ${
               isDark
-                ? 'bg-[#10121d]/90 border-amber-500/40 text-amber-400 shadow-amber-500/15 hover:border-amber-400 hover:bg-[#181c2e]'
-                : 'bg-white/95 border-amber-400/60 text-amber-600 shadow-amber-400/20 hover:bg-amber-50'
+                ? 'bg-[#10121d]/95 border-amber-500/40 text-amber-400 shadow-amber-500/15 hover:border-amber-400 hover:bg-[#181c2e]'
+                : 'bg-white/95 border-amber-400/70 text-amber-700 shadow-amber-500/15 hover:bg-amber-50'
             }`}
             title="Back to Top"
             aria-label="Scroll back to top"
@@ -1528,13 +1625,14 @@ export const LivePreview: React.FC<LivePreviewProps> = ({
                 strokeWidth="2.5"
               />
               <circle
+                ref={progressCircleRef}
                 cx="18"
                 cy="18"
                 r="15"
-                className={`fill-none stroke-current transition-all duration-75 ${isDark ? 'text-amber-400' : 'text-amber-500'}`}
+                className={`fill-none stroke-current ${isDark ? 'text-amber-400' : 'text-amber-600'}`}
                 strokeWidth="2.5"
                 strokeDasharray="94.25"
-                strokeDashoffset={94.25 - (94.25 * scrollProgress) / 100}
+                strokeDashoffset={94.25}
                 strokeLinecap="round"
               />
             </svg>
@@ -1549,7 +1647,7 @@ export const LivePreview: React.FC<LivePreviewProps> = ({
         animate={{ scale: 1, opacity: 1 }}
         transition={{ delay: 0.8, type: "spring", stiffness: 260, damping: 20 }}
         onClick={() => scrollToSection('section-ello')}
-        className="fixed bottom-6 right-6 z-40 p-3 rounded-full bg-gradient-to-tr from-amber-500 to-yellow-400 text-slate-950 shadow-2xl hover:scale-110 transition-transform flex items-center gap-2 font-bold text-xs border border-amber-300 cursor-pointer"
+        className="absolute bottom-6 right-6 z-30 p-3 rounded-full bg-gradient-to-tr from-amber-500 to-yellow-400 text-slate-950 shadow-2xl hover:scale-110 transition-transform flex items-center gap-2 font-bold text-xs border border-amber-300 cursor-pointer"
         title="Chat with Ello AI"
       >
         <Bot className="w-5 h-5 text-slate-950" />

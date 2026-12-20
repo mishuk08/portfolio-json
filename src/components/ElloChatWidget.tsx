@@ -253,11 +253,15 @@ export const ElloChatWidget: React.FC<ElloChatProps> = ({
               <span className={`font-bold text-sm ${isDark ? 'text-slate-100' : 'text-slate-900'}`}>
                 Ello
               </span>
-              <span className="text-[10px] px-1.5 py-0.2 rounded-full font-mono bg-amber-500/20 text-amber-500 border border-amber-500/30 font-bold">
+              <span className={`text-[10px] px-1.5 py-0.2 rounded-full font-mono border font-bold ${
+                isDark
+                  ? 'bg-amber-500/20 text-amber-400 border-amber-500/30'
+                  : 'bg-amber-100 text-amber-800 border-amber-300'
+              }`}>
                 Portfolio AI
               </span>
             </div>
-            <div className={`text-[11px] ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>
+            <div className={`text-[11px] ${isDark ? 'text-slate-400' : 'text-slate-600'}`}>
               Mishuk's Personal Assistant
             </div>
           </div>
@@ -303,7 +307,7 @@ export const ElloChatWidget: React.FC<ElloChatProps> = ({
                 {msg.text}
               </div>
             </div>
-            <span className={`text-[10px] mt-1 px-2 font-mono ${isDark ? 'text-slate-500' : 'text-slate-400'}`}>
+            <span className={`text-[10px] mt-1 px-2 font-mono ${isDark ? 'text-slate-500' : 'text-slate-500'}`}>
               {msg.timestamp}
             </span>
           </div>
@@ -330,7 +334,7 @@ export const ElloChatWidget: React.FC<ElloChatProps> = ({
       <div className={`px-3 py-2 border-t flex items-center gap-1.5 overflow-x-auto no-scrollbar ${
         isDark ? 'bg-[#131520] border-[#1d2235]' : 'bg-slate-50 border-slate-200'
       }`}>
-        <span className={`text-[10px] font-mono shrink-0 font-bold uppercase ${isDark ? 'text-slate-500' : 'text-slate-400'}`}>
+        <span className={`text-[10px] font-mono shrink-0 font-bold uppercase ${isDark ? 'text-slate-500' : 'text-slate-600'}`}>
           Ask:
         </span>
         {quickQuestions.map((q, idx) => (
@@ -366,7 +370,7 @@ export const ElloChatWidget: React.FC<ElloChatProps> = ({
           className={`flex-1 px-3 py-2 text-xs sm:text-sm rounded-xl focus:outline-none focus:ring-1 focus:ring-amber-500 border ${
             isDark
               ? 'bg-[#0d0e14] border-[#292f47] text-slate-200 placeholder-slate-500'
-              : 'bg-slate-50 border-slate-300 text-slate-900 placeholder-slate-400'
+              : 'bg-slate-50 border-slate-300 text-slate-900 placeholder-slate-500'
           }`}
         />
         <button

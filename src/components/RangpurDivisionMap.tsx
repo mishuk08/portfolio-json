@@ -51,13 +51,13 @@ export const RangpurDivisionMap: React.FC<RangpurDivisionMapProps> = ({
   }, []);
 
   return (
-    <div className={`mt-8 rounded-3xl border overflow-hidden transition-all duration-300 backdrop-blur-2xl shadow-xl ${
+    <div className={`mt-8 rounded-3xl border overflow-hidden transition-colors duration-300 shadow-lg ${
       isDark
         ? 'bg-[#0f111c]/90 border-[#262c45]'
-        : 'bg-white/95 border-slate-200 shadow-[0_16px_40px_rgba(245,158,11,0.06)]'
+        : 'bg-white border-slate-200 shadow-[0_12px_32px_rgba(15,23,42,0.06)]'
     }`}>
       {/* Full Google Map Container with Highlight Overlay */}
-      <div className="relative w-full h-[380px] sm:h-[460px] overflow-hidden bg-slate-900">
+      <div className={`relative w-full h-[380px] sm:h-[460px] overflow-hidden ${isDark ? 'bg-slate-900' : 'bg-slate-100'}`}>
         
         {/* Full Interactive Google Map covering Rangpur Division & City */}
         <iframe
@@ -83,10 +83,10 @@ export const RangpurDivisionMap: React.FC<RangpurDivisionMapProps> = ({
             </div>
             <div>
               <div className="flex items-center gap-1.5">
-                <span className="text-xs font-bold font-mono text-amber-500">RANGPUR CITY</span>
-                <span className="text-[10px] opacity-75 font-sans font-medium">(রংপুর)</span>
+                <span className={`text-xs font-bold font-mono ${isDark ? 'text-amber-400' : 'text-amber-700'}`}>RANGPUR CITY</span>
+                <span className="text-[10px] opacity-80 font-sans font-medium">(রংপুর)</span>
               </div>
-              <div className={`text-[10px] ${isDark ? 'text-slate-400' : 'text-slate-500'} font-medium`}>
+              <div className={`text-[10px] ${isDark ? 'text-slate-400' : 'text-slate-600'} font-medium`}>
                 Division Headquarters • Mishuk's Location
               </div>
             </div>
@@ -146,7 +146,7 @@ export const RangpurDivisionMap: React.FC<RangpurDivisionMapProps> = ({
           </div>
 
           <div className="flex items-center gap-2">
-            <span className="text-sm sm:text-base font-mono font-black text-amber-500 tracking-wider">
+            <span className={`text-sm sm:text-base font-mono font-black tracking-wider ${isDark ? 'text-amber-400' : 'text-amber-700'}`}>
               {currentTime || '--:--:-- --'}
             </span>
             <span className={`text-[10px] font-mono font-bold px-1.5 py-0.5 rounded-md border ${

@@ -69,10 +69,10 @@ export const Sidebar: React.FC<SidebarProps> = ({
     }`}>
       {/* Optional Mobile Close header */}
       {onClose && (
-        <div className="flex md:hidden items-center justify-end p-2 border-b border-slate-800/40">
+        <div className={`flex md:hidden items-center justify-end p-2 border-b ${isDark ? 'border-slate-800/40' : 'border-slate-200'}`}>
           <button
             onClick={onClose}
-            className="p-1 rounded hover:bg-slate-800/50 text-slate-400 hover:text-slate-200"
+            className={`p-1 rounded ${isDark ? 'hover:bg-slate-800/50 text-slate-400 hover:text-slate-200' : 'hover:bg-slate-200 text-slate-600 hover:text-slate-900'}`}
             title="Close Explorer"
           >
             <X className="w-4 h-4" />
@@ -128,7 +128,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
                 </button>
 
                 {/* Sub-sections of JSON that smoothly scroll on click */}
-                <div className="pl-4 mt-0.5 space-y-0.5 border-l border-slate-700/30 ml-2">
+                <div className={`pl-4 mt-0.5 space-y-0.5 border-l ml-2 ${isDark ? 'border-slate-700/40' : 'border-slate-300'}`}>
                   {sections.map((sec) => (
                     <button
                       key={sec.id}
@@ -164,7 +164,11 @@ export const Sidebar: React.FC<SidebarProps> = ({
                   <Terminal className="w-3.5 h-3.5 text-emerald-500" />
                   <span className="truncate">Terminal</span>
                 </div>
-                <span className="text-[9px] px-1 py-0.2 rounded bg-emerald-500/20 text-emerald-400 border border-emerald-500/30">
+                <span className={`text-[9px] px-1 py-0.2 rounded border ${
+                  isDark
+                    ? 'bg-emerald-500/20 text-emerald-400 border-emerald-500/30'
+                    : 'bg-emerald-100 text-emerald-800 border-emerald-300'
+                }`}>
                   CLI
                 </span>
               </button>

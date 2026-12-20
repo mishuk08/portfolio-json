@@ -432,12 +432,12 @@ export default function App() {
     <div className={`relative h-screen w-screen max-w-full flex flex-col overflow-x-hidden overflow-y-hidden font-sans ${
       themeTransition.active ? 'theme-sunset-transition' : ''
     } ${
-      isDark ? 'bg-[#070913] text-slate-200' : 'bg-[#fffaf0] text-slate-800'
+      isDark ? 'bg-[#070913] text-slate-200' : 'bg-[#f8fafc] text-slate-800'
     }`}>
       {/* Layered Smooth Cross-Fade Background for Shell & JSON IDE View */}
       <div className="pointer-events-none absolute inset-0 z-0 overflow-hidden" aria-hidden="true">
         <div
-          className={`absolute inset-0 bg-gradient-to-br from-[#fffaf0] via-[#eff8ff] to-[#eef2ff] transition-opacity duration-[800ms] ease-[cubic-bezier(0.37,0,0.63,1)] ${
+          className={`absolute inset-0 bg-gradient-to-br from-[#fffdf8] via-[#f1f7ff] to-[#f3f4ff] transition-opacity duration-[800ms] ease-[cubic-bezier(0.37,0,0.63,1)] ${
             isDark ? 'opacity-0' : 'opacity-100'
           }`}
         />
@@ -554,11 +554,13 @@ export default function App() {
           project={selectedProject}
           onClose={() => setSelectedProjectId(null)}
           onOpenContact={() => setIsContactOpen(true)}
+          themeMode={themeMode}
         />
 
         <ContactModal
           isOpen={isContactOpen}
           onClose={() => setIsContactOpen(false)}
+          themeMode={themeMode}
         />
 
         <CvPreviewModal

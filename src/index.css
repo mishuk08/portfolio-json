@@ -2,14 +2,13 @@
 
 @layer base {
   html {
-    scroll-behavior: smooth;
     text-rendering: optimizeLegibility;
     -webkit-font-smoothing: antialiased;
     -moz-osx-font-smoothing: grayscale;
   }
 
   body {
-    @apply font-sans antialiased selection:bg-amber-500/30 selection:text-amber-200;
+    @apply font-sans antialiased selection:bg-amber-500/25 selection:text-amber-950;
     overflow-x: hidden;
   }
 
@@ -17,6 +16,14 @@
   * {
     -webkit-tap-highlight-color: transparent;
   }
+}
+
+/* Smooth native momentum scrolling container */
+.smooth-scroll-container {
+  overflow-y: auto;
+  overflow-x: hidden;
+  overscroll-behavior-y: contain;
+  -webkit-overflow-scrolling: touch;
 }
 
 /* High performance smooth rendering */
@@ -38,12 +45,12 @@
 }
 
 ::-webkit-scrollbar-thumb {
-  background: rgba(148, 163, 184, 0.25);
+  background: rgba(100, 116, 139, 0.3);
   border-radius: 9999px;
 }
 
 ::-webkit-scrollbar-thumb:hover {
-  background: rgba(245, 158, 11, 0.5);
+  background: rgba(217, 119, 6, 0.55);
 }
 
 /* Syntax Highlighting for Editor */
@@ -63,19 +70,15 @@
 
 /* Ultra-sleek Glassmorphism Utility Classes */
 .glass-card-dark {
-  background: rgba(13, 16, 29, 0.45);
-  backdrop-filter: blur(20px);
-  -webkit-backdrop-filter: blur(20px);
+  background: rgba(13, 16, 29, 0.62);
   border: 1px solid rgba(255, 255, 255, 0.1);
-  box-shadow: 0 8px 32px 0 rgba(0, 0, 0, 0.28);
+  box-shadow: 0 8px 28px 0 rgba(0, 0, 0, 0.28);
 }
 
 .glass-card-light {
-  background: rgba(255, 255, 255, 0.55);
-  backdrop-filter: blur(20px);
-  -webkit-backdrop-filter: blur(20px);
-  border: 1px solid rgba(255, 255, 255, 0.7);
-  box-shadow: 0 8px 28px 0 rgba(148, 163, 184, 0.14);
+  background: rgba(255, 255, 255, 0.82);
+  border: 1px solid rgba(203, 213, 225, 0.72);
+  box-shadow: 0 6px 24px 0 rgba(15, 23, 42, 0.06);
 }
 
 /* GPU-Accelerated Hardware Offloaded Ambient Lighting Animations (Compositor Thread) */
@@ -84,7 +87,7 @@
     transform: translate3d(0, 0, 0) scale(1);
   }
   50% {
-    transform: translate3d(36px, -24px, 0) scale(1.15);
+    transform: translate3d(32px, -20px, 0) scale(1.08);
   }
 }
 
@@ -93,7 +96,7 @@
     transform: translate3d(0, 0, 0) scale(1);
   }
   50% {
-    transform: translate3d(-40px, 32px, 0) scale(1.2);
+    transform: translate3d(-34px, 24px, 0) scale(1.1);
   }
 }
 
@@ -102,22 +105,22 @@
     transform: translate3d(0, 0, 0) scale(1);
   }
   50% {
-    transform: translate3d(28px, -36px, 0) scale(1.1);
+    transform: translate3d(24px, -28px, 0) scale(1.06);
   }
 }
 
 .animate-float-1 {
-  animation: float-ambient-1 16s ease-in-out infinite;
+  animation: float-ambient-1 18s ease-in-out infinite;
   will-change: transform;
 }
 
 .animate-float-2 {
-  animation: float-ambient-2 20s ease-in-out infinite 2s;
+  animation: float-ambient-2 22s ease-in-out infinite 2s;
   will-change: transform;
 }
 
 .animate-float-3 {
-  animation: float-ambient-3 18s ease-in-out infinite 4s;
+  animation: float-ambient-3 20s ease-in-out infinite 4s;
   will-change: transform;
 }
 

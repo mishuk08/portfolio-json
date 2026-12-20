@@ -110,7 +110,7 @@ export const DeveloperProfile = {
           <div>
             <span className={isDark ? "text-purple-400 font-semibold" : "text-purple-700 font-semibold"}>const</span> <span className={isDark ? "text-cyan-300" : "text-cyan-700"}>statement</span> = <span className="text-emerald-500">`</span>
           </div>
-          <div className="pl-4 font-mono text-xs leading-relaxed text-emerald-600">
+          <div className={`pl-4 font-mono text-xs leading-relaxed ${isDark ? 'text-emerald-400' : 'text-emerald-800'}`}>
             {portfolioData.developer.bio.map((line, i) => (
               <p key={i} className="my-1">&gt; {line}</p>
             ))}
@@ -166,20 +166,24 @@ export const ProjectsTsViewer: React.FC<CodeViewerProps> = ({
               }`}
             >
               <div className="flex items-center justify-between flex-wrap gap-2 mb-2">
-                <span className="font-bold text-amber-500">[{idx + 1}] {p.title}</span>
+                <span className={`font-bold ${isDark ? 'text-amber-400' : 'text-amber-700'}`}>[{idx + 1}] {p.title}</span>
                 <button
                   onClick={() => onOpenProject(p.id)}
-                  className="px-2 py-0.5 rounded bg-blue-500/20 text-blue-400 border border-blue-500/40 text-xs flex items-center gap-1 hover:bg-blue-500/30 transition-all cursor-pointer"
+                  className={`px-2 py-0.5 rounded text-xs flex items-center gap-1 transition-all cursor-pointer border ${
+                    isDark
+                      ? 'bg-blue-500/20 text-blue-400 border-blue-500/40 hover:bg-blue-500/30'
+                      : 'bg-blue-50 text-blue-700 border-blue-300 hover:bg-blue-100'
+                  }`}
                 >
-                  <Play className="w-2.5 h-2.5 fill-blue-400" />
+                  <Play className={`w-2.5 h-2.5 ${isDark ? 'fill-blue-400' : 'fill-blue-700'}`} />
                   <span>inspect('{p.id}')</span>
                 </button>
               </div>
 
-              <div className="text-xs space-y-1 text-slate-400 pl-2">
-                <div><span className="text-cyan-400">category</span>: "{p.category}"</div>
-                <div><span className="text-cyan-400">metrics</span>: "{p.metrics || 'Production'}"</div>
-                <div><span className="text-cyan-400">stack</span>: [{p.tags.map(t => `"${t}"`).join(', ')}]</div>
+              <div className={`text-xs space-y-1 pl-2 ${isDark ? 'text-slate-400' : 'text-slate-700'}`}>
+                <div><span className={isDark ? 'text-cyan-400' : 'text-cyan-700 font-semibold'}>category</span>: "{p.category}"</div>
+                <div><span className={isDark ? 'text-cyan-400' : 'text-cyan-700 font-semibold'}>metrics</span>: "{p.metrics || 'Production'}"</div>
+                <div><span className={isDark ? 'text-cyan-400' : 'text-cyan-700 font-semibold'}>stack</span>: [{p.tags.map(t => `"${t}"`).join(', ')}]</div>
               </div>
             </div>
           ))}
@@ -211,7 +215,7 @@ export const SkillsJsonViewer: React.FC<CodeViewerProps> = ({
       </div>
 
       <div className="flex-1 overflow-y-auto p-4 space-y-3">
-        <pre className="text-xs leading-relaxed text-emerald-400">
+        <pre className={`text-xs leading-relaxed ${isDark ? 'text-emerald-400' : 'text-emerald-800'}`}>
           {JSON.stringify({ skills: portfolioData.skills }, null, 2)}
         </pre>
       </div>
@@ -241,7 +245,7 @@ export const ExperienceJsonViewer: React.FC<CodeViewerProps> = ({
       </div>
 
       <div className="flex-1 overflow-y-auto p-4 space-y-3">
-        <pre className="text-xs leading-relaxed text-purple-400">
+        <pre className={`text-xs leading-relaxed ${isDark ? 'text-purple-400' : 'text-purple-800'}`}>
           {JSON.stringify({ experiences: portfolioData.experiences, education: portfolioData.education }, null, 2)}
         </pre>
       </div>
@@ -284,16 +288,16 @@ export const ContactShViewer: React.FC<CodeViewerProps> = ({
         <div className="text-slate-500"># Fast Developer Contact & Outreach Utility</div>
         <div className="h-1"></div>
 
-        <div><span className="text-purple-400">DEVELOPER_NAME</span>=<span className="text-emerald-400">"{portfolioData.developer.name}"</span></div>
-        <div><span className="text-purple-400">EMAIL</span>=<span className="text-emerald-400">"{portfolioData.developer.email}"</span></div>
-        <div><span className="text-purple-400">WHATSAPP</span>=<span className="text-emerald-400">"{portfolioData.developer.socials.whatsapp}"</span></div>
-        <div><span className="text-purple-400">LOCATION</span>=<span className="text-emerald-400">"{portfolioData.developer.location}"</span></div>
+        <div><span className={isDark ? 'text-purple-400' : 'text-purple-700 font-semibold'}>DEVELOPER_NAME</span>=<span className={isDark ? 'text-emerald-400' : 'text-emerald-800'}>"{portfolioData.developer.name}"</span></div>
+        <div><span className={isDark ? 'text-purple-400' : 'text-purple-700 font-semibold'}>EMAIL</span>=<span className={isDark ? 'text-emerald-400' : 'text-emerald-800'}>"{portfolioData.developer.email}"</span></div>
+        <div><span className={isDark ? 'text-purple-400' : 'text-purple-700 font-semibold'}>WHATSAPP</span>=<span className={isDark ? 'text-emerald-400' : 'text-emerald-800'}>"{portfolioData.developer.socials.whatsapp}"</span></div>
+        <div><span className={isDark ? 'text-purple-400' : 'text-purple-700 font-semibold'}>LOCATION</span>=<span className={isDark ? 'text-emerald-400' : 'text-emerald-800'}>"{portfolioData.developer.location}"</span></div>
         <div className="h-1"></div>
 
-        <div className="text-cyan-400">echo "Initializing outreach to $DEVELOPER_NAME..."</div>
-        <div className="text-cyan-400">curl -s -X POST https://api.mishuk.dev/contact \</div>
-        <div className="pl-4 text-emerald-400">-H "Content-Type: application/json" \</div>
-        <div className="pl-4 text-emerald-400">-d '{"{"}"email": "your-email@domain.com", "msg": "Let\'s collaborate"{"}"}'</div>
+        <div className={isDark ? 'text-cyan-400' : 'text-cyan-700 font-medium'}>echo "Initializing outreach to $DEVELOPER_NAME..."</div>
+        <div className={isDark ? 'text-cyan-400' : 'text-cyan-700 font-medium'}>curl -s -X POST https://api.mishuk.dev/contact \</div>
+        <div className={`pl-4 ${isDark ? 'text-emerald-400' : 'text-emerald-800'}`}>-H "Content-Type: application/json" \</div>
+        <div className={`pl-4 ${isDark ? 'text-emerald-400' : 'text-emerald-800'}`}>-d '{"{"}"email": "your-email@domain.com", "msg": "Let\'s collaborate"{"}"}'</div>
       </div>
     </div>
   );
