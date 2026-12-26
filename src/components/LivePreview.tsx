@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useMemo } from 'react';
 import { 
   Sparkles, 
   Send, 
@@ -8,8 +8,6 @@ import {
   Code2, 
   Layers, 
   CheckCircle, 
-  Copy, 
-  Check, 
   ArrowRight,
   ArrowUp,
   Zap,
@@ -18,7 +16,6 @@ import {
   Briefcase,
   Bot,
   Download,
-  Calendar,
   Award,
   ChevronRight,
   ChevronLeft,
@@ -28,8 +25,6 @@ import {
   Instagram,
   Linkedin,
   Twitter,
-  Globe,
-  Heart,
   Menu,
   X
 } from 'lucide-react';
@@ -38,7 +33,7 @@ import { PortfolioData, ThemeMode } from '../types';
 import { ElloChatWidget } from './ElloChatWidget';
 import { downloadDeveloperCv } from '../utils/cvDownload';
 import { fireConfetti } from '../utils/confetti';
-import { syncGoogleDrivePhotos, getCachedPhotos, DEFAULT_PHOTOS } from '../services/driveSync';
+import { DEFAULT_PHOTOS } from '../services/driveSync';
 
 const RangpurDivisionMap = React.lazy(() => 
   import('./RangpurDivisionMap').then(m => ({ default: m.RangpurDivisionMap }))
@@ -49,8 +44,6 @@ interface LivePreviewProps {
   onOpenProject: (projectId: string) => void;
   onOpenContact: () => void;
   onOpenCvPreview?: () => void;
-  onOpenEditor?: () => void;
-  onExportJson?: () => void;
   themeMode?: ThemeMode;
   themeTransition?: {
     active: boolean;
@@ -64,7 +57,6 @@ export const LivePreview: React.FC<LivePreviewProps> = ({
   onOpenProject,
   onOpenContact,
   onOpenCvPreview,
-  onOpenEditor,
   themeMode = 'dark',
   themeTransition
 }) => {
@@ -74,52 +66,12 @@ export const LivePreview: React.FC<LivePreviewProps> = ({
   const [activePhotoIdx, setActivePhotoIdx] = useState(0);
   const [isPhotoPaused, setIsPhotoPaused] = useState(false);
   const [isMobileNavOpen, setIsMobileNavOpen] = useState(false);
-  const [syncedPhotos, setSyncedPhotos] = useState<string[]>(() => getCachedPhotos());
 
-  // Dynamic Google Drive Folder Real-time Synchronizer
-  useEffect(() => {
-    let isMounted = true;
-
-    const doSync = async () => {
-      try {
-        const latest = await syncGoogleDrivePhotos();
-        if (isMounted && latest && latest.length > 0) {
-          setSyncedPhotos(prev => {
-            if (JSON.stringify(prev) !== JSON.stringify(latest)) {
-              return latest;
-            }
-            return prev;
-          });
-        }
-      } catch {
-        console.info('Drive sync background check completed');
-      }
-    };
-
-    // Sync immediately on mount so profile pic always reflects live Drive folder
-    doSync();
-
-    const handleVisibilityChange = () => {
-      if (document.visibilityState === 'visible') {
-        doSync();
-      }
-    };
-
-    window.addEventListener('focus', doSync);
-    document.addEventListener('visibilitychange', handleVisibilityChange);
-
-    const syncInterval = setInterval(doSync, 30000);
-
-    return () => {
-      isMounted = false;
-      window.removeEventListener('focus', doSync);
-      document.removeEventListener('visibilitychange', handleVisibilityChange);
-      clearInterval(syncInterval);
-    };
-  }, []);
-
-  // Combined active photo playlist
-  const photoList = (syncedPhotos.length > 0 ? syncedPhotos : DEFAULT_PHOTOS).filter(Boolean);
+  // Combined active photo playlist synced centrally in App.tsx
+  const photoList = useMemo(() => {
+    const avatars = portfolioData.developer.avatars;
+    return (avatars && avatars.length > 0 ? avatars : DEFAULT_PHOTOS).filter(Boolean);
+  }, [portfolioData.developer.avatars]);
 
   // Keep activePhotoIdx within bounds if Drive photos change
   useEffect(() => {

@@ -13,7 +13,6 @@ import {
 } from 'lucide-react';
 import { portfolioData as defaultPortfolioData } from '../data/portfolioData';
 import { PortfolioData, ThemeMode } from '../types';
-import confetti from 'canvas-confetti';
 
 interface CodeViewerProps {
   portfolioData?: PortfolioData;

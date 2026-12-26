@@ -10,6 +10,7 @@ import { TabBar } from './components/TabBar';
 import { Sidebar } from './components/Sidebar';
 import { LivePreview } from './components/LivePreview';
 import { OpeningAnimation } from './components/OpeningAnimation';
+import { CustomCursor } from './components/CustomCursor';
 import { portfolioData as initialPortfolioData } from './data/portfolioData';
 import { EditorTabId, ViewMode, ThemeMode, Project, PortfolioData } from './types';
 import { syncGithubProjects } from './utils/githubSync';
@@ -28,7 +29,6 @@ const ContactShViewer = lazy(() => import('./components/CodeViewers').then(m => 
 const TerminalComponent = lazy(() => import('./components/Terminal').then(m => ({ default: m.TerminalComponent })));
 const ProjectModal = lazy(() => import('./components/ProjectModal').then(m => ({ default: m.ProjectModal })));
 const ContactModal = lazy(() => import('./components/ContactModal').then(m => ({ default: m.ContactModal })));
-const PortfolioEditorModal = lazy(() => import('./components/PortfolioEditorModal').then(m => ({ default: m.PortfolioEditorModal })));
 const CvPreviewModal = lazy(() => import('./components/CvPreviewModal').then(m => ({ default: m.CvPreviewModal })));
 
 export default function App() {
@@ -50,7 +50,6 @@ export default function App() {
   const [selectedProjectId, setSelectedProjectId] = useState<string | null>(null);
   const [isContactOpen, setIsContactOpen] = useState<boolean>(false);
   const [isCvModalOpen, setIsCvModalOpen] = useState<boolean>(false);
-  const [isEditorModalOpen, setIsEditorModalOpen] = useState<boolean>(false);
   const [terminalCommand, setTerminalCommand] = useState<string>('');
   const [isTerminalBottomOpen, setIsTerminalBottomOpen] = useState<boolean>(false);
   const [themeTransition, setThemeTransition] = useState<{
@@ -102,21 +101,6 @@ export default function App() {
     }
   }, []);
 
-  const handleUpdateAvatar = (newAvatarDataUrl: string) => {
-    try {
-      localStorage.setItem('mishuk_custom_avatar', newAvatarDataUrl);
-    } catch {
-      // ignore
-    }
-    setData(prev => ({
-      ...prev,
-      developer: {
-        ...prev.developer,
-        avatar: newAvatarDataUrl
-      }
-    }));
-  };
-
   // Sync developer profile pictures with Google Drive folder unless custom avatar is set
   useEffect(() => {
     let isMounted = true;
@@ -129,14 +113,21 @@ export default function App() {
 
     const applyDrivePhotos = (photos: string[]) => {
       if (!isMounted || !photos || photos.length === 0) return;
-      setData(prev => ({
-        ...prev,
-        developer: {
-          ...prev.developer,
-          avatar: hasCustomAvatar ? prev.developer.avatar : photos[0],
-          avatars: photos
+      setData(prev => {
+        const samePhotos = JSON.stringify(prev.developer.avatars) === JSON.stringify(photos);
+        const nextAvatar = hasCustomAvatar ? prev.developer.avatar : photos[0];
+        if (samePhotos && prev.developer.avatar === nextAvatar) {
+          return prev;
         }
-      }));
+        return {
+          ...prev,
+          developer: {
+            ...prev.developer,
+            avatar: nextAvatar,
+            avatars: photos
+          }
+        };
+      });
     };
 
     // Apply cached Drive photos immediately
@@ -154,11 +145,21 @@ export default function App() {
       }
     };
 
+    const handleVisibilityChange = () => {
+      if (document.visibilityState === 'visible') {
+        syncDrive();
+      }
+    };
+
     syncDrive();
+    window.addEventListener('focus', syncDrive);
+    document.addEventListener('visibilitychange', handleVisibilityChange);
     const driveInterval = setInterval(syncDrive, 30000);
 
     return () => {
       isMounted = false;
+      window.removeEventListener('focus', syncDrive);
+      document.removeEventListener('visibilitychange', handleVisibilityChange);
       clearInterval(driveInterval);
     };
   }, []);
@@ -503,8 +504,6 @@ export default function App() {
                       onOpenProject={(id) => setSelectedProjectId(id)}
                       onOpenContact={() => setIsContactOpen(true)}
                       onOpenCvPreview={() => setIsCvModalOpen(true)}
-                      onOpenEditor={() => setIsEditorModalOpen(true)}
-                      onExportJson={handleExportJson}
                       themeMode={themeMode}
                       themeTransition={themeTransition}
                     />
@@ -569,16 +568,9 @@ export default function App() {
           portfolioData={data}
           themeMode={themeMode}
         />
-
-        <PortfolioEditorModal
-          isOpen={isEditorModalOpen}
-          onClose={() => setIsEditorModalOpen(false)}
-          portfolioData={data}
-          onSave={(updatedData) => setData(updatedData)}
-          onReset={() => setData(initialPortfolioData)}
-          themeMode={themeMode}
-        />
       </Suspense>
+
+      <CustomCursor themeMode={themeMode} />
     </div>
   );
 }

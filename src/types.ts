@@ -88,5 +88,3 @@ export type EditorTabId = 'portfolio.json' | 'about.tsx' | 'projects.ts' | 'skil
 export type ViewMode = 'preview' | 'editor';
 
 export type ThemeMode = 'dark' | 'light';
-
-export type EditorTheme = 'dark-ide' | 'cyberpunk' | 'tokyo-night' | 'monokai' | 'matrix';

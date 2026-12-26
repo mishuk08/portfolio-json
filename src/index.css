@@ -16,6 +16,64 @@
   * {
     -webkit-tap-highlight-color: transparent;
   }
+
+  /* Subtle smooth zoom when hovering any clickable button, link, or interactive control */
+  @media (hover: hover) and (pointer: fine) {
+    button:not(:disabled),
+    a[href],
+    [role="button"]:not([aria-disabled="true"]),
+    [role="link"],
+    summary,
+    input[type="submit"]:not(:disabled),
+    input[type="button"]:not(:disabled),
+    input[type="reset"]:not(:disabled),
+    .cursor-pointer {
+      transform-origin: center;
+      scale: 1;
+      transition: scale 190ms cubic-bezier(0.22, 1, 0.36, 1);
+    }
+
+    button:not(:disabled):hover,
+    a[href]:hover,
+    [role="button"]:not([aria-disabled="true"]):hover,
+    [role="link"]:hover,
+    summary:hover,
+    input[type="submit"]:not(:disabled):hover,
+    input[type="button"]:not(:disabled):hover,
+    input[type="reset"]:not(:disabled):hover,
+    .cursor-pointer:hover {
+      scale: 1.045;
+    }
+
+    button:not(:disabled):active,
+    a[href]:active,
+    [role="button"]:not([aria-disabled="true"]):active,
+    [role="link"]:active,
+    summary:active,
+    input[type="submit"]:not(:disabled):active,
+    input[type="button"]:not(:disabled):active,
+    input[type="reset"]:not(:disabled):active,
+    .cursor-pointer:active {
+      scale: 0.97;
+    }
+  }
+}
+
+/* Guarantee smooth scale animation even on clickable elements using transition-colors/opacity/transform */
+@media (hover: hover) and (pointer: fine) {
+  button:not(:disabled),
+  a[href],
+  [role="button"]:not([aria-disabled="true"]),
+  [role="link"],
+  summary,
+  input[type="submit"]:not(:disabled),
+  input[type="button"]:not(:disabled),
+  input[type="reset"]:not(:disabled),
+  .cursor-pointer {
+    transition-property: scale, color, background-color, border-color, text-decoration-color, fill, stroke, opacity, box-shadow, transform, filter, backdrop-filter;
+    transition-duration: 190ms;
+    transition-timing-function: cubic-bezier(0.22, 1, 0.36, 1);
+  }
 }
 
 /* Smooth native momentum scrolling container */
@@ -24,14 +82,6 @@
   overflow-x: hidden;
   overscroll-behavior-y: contain;
   -webkit-overflow-scrolling: touch;
-}
-
-/* High performance smooth rendering */
-.smooth-gpu {
-  transform: translate3d(0, 0, 0);
-  backface-visibility: hidden;
-  perspective: 1000px;
-  will-change: transform, opacity;
 }
 
 /* Custom modern scrollbars */
@@ -51,34 +101,6 @@
 
 ::-webkit-scrollbar-thumb:hover {
   background: rgba(217, 119, 6, 0.55);
-}
-
-/* Syntax Highlighting for Editor */
-.syn-key { color: #38bdf8; }         /* Sky Blue */
-.syn-string { color: #4ade80; }      /* Emerald Green */
-.syn-number { color: #f59e0b; }      /* Amber */
-.syn-boolean { color: #ec4899; }     /* Pink */
-.syn-null { color: #94a3b8; }        /* Slate */
-.syn-colon { color: #cbd5e1; }       /* Light Slate */
-.syn-comma { color: #64748b; }       /* Muted Slate */
-.syn-brace { color: #eab308; }       /* Yellow */
-.syn-bracket { color: #a855f7; }     /* Purple */
-.syn-bracket-inner { color: #38bdf8; } /* Cyan braces [ ] */
-.syn-comment { color: #64748b; font-style: italic; } /* Slate */
-.syn-tag { color: #a78bfa; }       /* Purple */
-.syn-prop { color: #93c5fd; }      /* Light Blue */
-
-/* Ultra-sleek Glassmorphism Utility Classes */
-.glass-card-dark {
-  background: rgba(13, 16, 29, 0.62);
-  border: 1px solid rgba(255, 255, 255, 0.1);
-  box-shadow: 0 8px 28px 0 rgba(0, 0, 0, 0.28);
-}
-
-.glass-card-light {
-  background: rgba(255, 255, 255, 0.82);
-  border: 1px solid rgba(203, 213, 225, 0.72);
-  box-shadow: 0 6px 24px 0 rgba(15, 23, 42, 0.06);
 }
 
 /* GPU-Accelerated Hardware Offloaded Ambient Lighting Animations (Compositor Thread) */
@@ -198,6 +220,19 @@ html[data-theme-vt="active"] *::after {
   :root[data-theme-vt="active"]::view-transition-old(root),
   :root[data-theme-vt="active"]::view-transition-new(root) {
     animation-duration: 0ms !important;
+  }
+
+  button,
+  a[href],
+  [role="button"],
+  [role="link"],
+  summary,
+  input[type="submit"],
+  input[type="button"],
+  input[type="reset"],
+  .cursor-pointer {
+    scale: 1 !important;
+    transition: none !important;
   }
 }
 

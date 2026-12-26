@@ -142,9 +142,6 @@ export default defineConfig(() => {
             if (id.includes('node_modules/jspdf') || id.includes('node_modules/html2canvas') || id.includes('node_modules/dompurify')) {
               return 'pdf-generator';
             }
-            if (id.includes('node_modules/three')) {
-              return 'vendor-three';
-            }
             if (id.includes('node_modules/motion')) {
               return 'vendor-motion';
             }
